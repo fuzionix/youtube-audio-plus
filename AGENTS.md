@@ -25,11 +25,21 @@ The product lives on `youtube.com`. The popup is a small control surface (enable
 - Dev: `npm run dev` (Vite on port 5173, `strictPort`)
 - Build: `npm run build`
 - Lint: `npm run lint`
+- Test: `npm test`
+- Type-check tests: `npx tsc -p tsconfig.test.json`
 - Preview: `npm run preview`
 
-Prefer `npm run lint` and a typecheck via `npm run build` after meaningful changes.
+Run relevant tests, `npm run lint`, and a typecheck via `npm run build` after meaningful changes. Type-check tests separately when changing them.
 
 Load the unpacked build from `dist/` in `chrome://extensions` to verify player injection and popup behavior.
+
+## Testing
+
+- Fast unit and React component tests live in `tests/` and use Vitest, React Testing Library, and jsdom. `npm test` runs the full suite once and fails if no tests are found.
+- Run a focused test with `npm test -- tests/audio-panel.test.tsx`.
+- Add focused tests for changed behavior and edge cases. Prefer accessible roles and labels for component queries.
+- `tests/setup.ts` cleans up rendered components, mocks, timers, stubbed globals, and local storage after each test. Component tests stub Chrome storage; use fake timers for debounced behavior and verify pending changes are flushed when appropriate.
+- These tests do not validate real Chrome extension injection, YouTube integration, or audio playback. Verify those separately using the unpacked build when relevant.
 
 ## Runtime surfaces
 

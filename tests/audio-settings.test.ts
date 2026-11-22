@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { getEqValues, getQualityFactor } from '@/utils/audio-settings';
+
+describe('audio settings validation', () => {
+  it('accepts ten finite EQ values and rejects malformed settings', () => {
+    const values = [-12, -6, -3, 0, 1, 2, 3, 6, 9, 12];
+    expect(getEqValues({ eqValues: values })).toEqual(values);
+    for (const settings of [null, {}, { eqValues: [0] }, { eqValues: [...values.slice(0, 9), NaN] }, { eqValues: [...values.slice(0, 9), '1'] }]) {
+      expect(getEqValues(settings)).toEqual(Array(10).fill(0));
+    }
+  });
+
+  it('accepts quality-factor boundaries and defaults invalid values', () => {
+    expect(getQualityFactor({ qualityFactor: 0.1 })).toBe(0.1);
+    expect(getQualityFactor({ qualityFactor: 5 })).toBe(5);
+    for (const qualityFactor of [undefined, null, 0, 5.1, Infinity, NaN, '1']) {
+      expect(getQualityFactor({ qualityFactor })).toBe(1);
+    }
+  });
+});

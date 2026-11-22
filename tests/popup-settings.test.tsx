@@ -1,0 +1,99 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import PopupSettings from '@/components/popup/PopupSettings';
+
+const get = vi.fn();
+const set = vi.fn();
+const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1 };
+
+beforeEach(() => {
+  get.mockReset().mockResolvedValue({ ytAudioSettings: initialSettings });
+  set.mockReset().mockResolvedValue(undefined);
+  vi.stubGlobal('chrome', {
+    storage: {
+      sync: { get, set },
+      onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+    },
+  });
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
+});
+
+describe('popup audio settings', () => {
+  it('debounces weighted changes and saves a reset', async () => {
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    fireEvent.change(bass, { target: { value: '10' } });
+    act(() => vi.advanceTimersByTime(399));
+    expect(set).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1 },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
+  it('flushes pending changes when the settings view closes', async () => {
+    const { unmount } = render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    unmount();
+    expect(set).toHaveBeenCalledWith({
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1 },
+    });
+  });
+
+  it('restores saved tone and quality settings when reopened', async () => {
+    let stored = initialSettings;
+    get.mockImplementation(() => Promise.resolve({ ytAudioSettings: stored }));
+    set.mockImplementation((items: { ytAudioSettings: typeof initialSettings }) => {
+      stored = items.ytAudioSettings;
+      return Promise.resolve();
+    });
+    const { unmount } = render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    fireEvent.change(bass, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('Equalizer'));
+    fireEvent.change(screen.getByRole('slider', { name: /^Quality Factor\b/ }), { target: { value: '2.5' } });
+    unmount();
+
+    render(<PopupSettings onBack={vi.fn()} />);
+    expect(await screen.findByRole('slider', { name: /^Bass\b/ })).toHaveValue('5');
+    fireEvent.click(screen.getByText('Equalizer'));
+    expect(screen.getByRole('slider', { name: /^Quality Factor\b/ })).toHaveValue('2.5');
+  });
+
+  it('reports a save error and retries the current settings', async () => {
+    set.mockRejectedValueOnce(new Error('storage unavailable'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    fireEvent.change(bass, { target: { value: '5' } });
+    fireEvent(window, new Event('pagehide'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save audio settings');
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1 },
+    });
+  });
+
+  it('shows a load error instead of editable settings', async () => {
+    get.mockRejectedValueOnce(new Error('storage unavailable'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<PopupSettings onBack={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load audio settings');
+    expect(screen.queryByRole('slider', { name: /^Bass\b/ })).not.toBeInTheDocument();
+  });
+});
