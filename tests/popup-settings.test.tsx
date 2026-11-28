@@ -5,7 +5,7 @@ import PopupSettings from '@/components/popup/PopupSettings';
 
 const get = vi.fn();
 const set = vi.fn();
-const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1 };
+const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false };
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue({ ytAudioSettings: initialSettings });
@@ -34,7 +34,7 @@ describe('popup audio settings', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(set).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1 },
+      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false },
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
@@ -49,7 +49,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     unmount();
     expect(set).toHaveBeenCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1 },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false },
     });
   });
 
@@ -85,7 +85,7 @@ describe('popup audio settings', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1 },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false },
     });
   });
 
@@ -95,5 +95,20 @@ describe('popup audio settings', () => {
     render(<PopupSettings onBack={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load audio settings');
     expect(screen.queryByRole('slider', { name: /^Bass\b/ })).not.toBeInTheDocument();
+  });
+
+  it('preserves the de-esser when changing EQ and resets it with the audio settings', async () => {
+    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, deEsserEnabled: true } });
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true,
+    } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
   });
 });

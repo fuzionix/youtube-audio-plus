@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { getEqValues, getQualityFactor } from '@/utils/audio-settings';
+import { getDeEsserEnabled, getEqValues, getQualityFactor } from '@/utils/audio-settings';
 
 describe('audio settings validation', () => {
+  it('only enables the de-esser for an explicit boolean true', () => {
+    expect(getDeEsserEnabled({ deEsserEnabled: true })).toBe(true);
+    for (const settings of [null, {}, { deEsserEnabled: false }, { deEsserEnabled: 'true' }, { deEsserEnabled: 1 }]) {
+      expect(getDeEsserEnabled(settings)).toBe(false);
+    }
+  });
+
   it('accepts ten finite EQ values and rejects malformed settings', () => {
     const values = [-12, -6, -3, 0, 1, 2, 3, 6, 9, 12];
     expect(getEqValues({ eqValues: values })).toEqual(values);

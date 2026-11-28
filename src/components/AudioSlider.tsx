@@ -29,7 +29,7 @@ const AudioSlider = ({
           <h4 className="m-0 text-yt-text text-[14px] font-medium font-sans">
             {label}
           </h4>
-          <h6 className="m-0 text-yt-text text-[12px] opacity-60 font-normal font-sans">
+          <h6 className="m-0 text-yt-text text-[11px] opacity-60 font-normal font-sans">
             {description}
           </h6>
         </div>

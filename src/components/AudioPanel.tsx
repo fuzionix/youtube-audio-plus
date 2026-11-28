@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { RotateCcw, ChevronLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useViewNavigation } from "@/hooks/useViewNavigation";
-import { DEFAULT_QUALITY_FACTOR, getEqValues, getQualityFactor } from "@/utils/audio-settings";
+import { DEFAULT_QUALITY_FACTOR, getDeEsserEnabled, getEqValues, getQualityFactor } from "@/utils/audio-settings";
 import type { AudioSettings } from "@/utils/audio-settings";
 import { useTranslation } from "@/utils/i18n";
 
@@ -19,10 +19,11 @@ const AudioPanel = () => {
   const isExtensionEnv = typeof chrome !== "undefined" && !!chrome.storage;
   const [eqValues, setEqValues] = useState<number[]>(new Array(10).fill(0));
   const [qualityFactor, setQualityFactor] = useState(DEFAULT_QUALITY_FACTOR);
+  const [deEsserEnabled, setDeEsserEnabled] = useState(false);
   const [isLoaded, setIsLoaded] = useState(!isExtensionEnv);
 
   const persistTimerRef = useRef<number | undefined>(undefined);
-  const latestSettingsRef = useRef<AudioSettings>({ eqValues, qualityFactor });
+  const latestSettingsRef = useRef<AudioSettings>({ eqValues, qualityFactor, deEsserEnabled });
   const pendingSettingsRef = useRef<AudioSettings | undefined>(undefined);
 
   const {
@@ -43,20 +44,24 @@ const AudioPanel = () => {
       changed = true;
       const values = getEqValues(changes.ytAudioSettings.newValue);
       const nextQualityFactor = getQualityFactor(changes.ytAudioSettings.newValue);
+      const nextDeEsserEnabled = getDeEsserEnabled(changes.ytAudioSettings.newValue);
       if (values.every((value, index) => value === latestSettingsRef.current.eqValues[index])) {
-        if (nextQualityFactor === latestSettingsRef.current.qualityFactor) return;
-        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor };
+        if (nextQualityFactor === latestSettingsRef.current.qualityFactor &&
+          nextDeEsserEnabled === latestSettingsRef.current.deEsserEnabled) return;
+        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled };
         if (pendingSettingsRef.current) pendingSettingsRef.current = latestSettingsRef.current;
         setQualityFactor(nextQualityFactor);
+        setDeEsserEnabled(nextDeEsserEnabled);
         return;
       }
 
       if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
       persistTimerRef.current = undefined;
       pendingSettingsRef.current = undefined;
-      latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor };
+      latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled };
       setEqValues(values);
       setQualityFactor(nextQualityFactor);
+      setDeEsserEnabled(nextDeEsserEnabled);
     };
 
     chrome.storage.onChanged.addListener(listener);
@@ -67,9 +72,11 @@ const AudioPanel = () => {
       } else if (!changed) {
         const values = getEqValues(result.ytAudioSettings);
         const nextQualityFactor = getQualityFactor(result.ytAudioSettings);
-        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor };
+        const nextDeEsserEnabled = getDeEsserEnabled(result.ytAudioSettings);
+        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled };
         setEqValues(values);
         setQualityFactor(nextQualityFactor);
+        setDeEsserEnabled(nextDeEsserEnabled);
       }
       setIsLoaded(true);
     });
@@ -98,11 +105,11 @@ const AudioPanel = () => {
     window.postMessage(
       {
         type: "YT_AUDIO_UPDATE",
-        payload: { eqValues, qualityFactor },
+        payload: { eqValues, qualityFactor, deEsserEnabled },
       },
       "*",
     );
-  }, [eqValues, qualityFactor, isLoaded]);
+  }, [eqValues, qualityFactor, deEsserEnabled, isLoaded]);
 
   // Flush any pending persist on unmount so the last change isn't lost if the panel closes before the debounce window elapses.
   useEffect(() => {
@@ -123,6 +130,7 @@ const AudioPanel = () => {
     pendingSettingsRef.current = settings;
     setEqValues(settings.eqValues);
     setQualityFactor(settings.qualityFactor);
+    setDeEsserEnabled(settings.deEsserEnabled);
     if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
     persistTimerRef.current = window.setTimeout(() => {
       if (pendingSettingsRef.current) persistToStorage(pendingSettingsRef.current);
@@ -136,7 +144,7 @@ const AudioPanel = () => {
   };
 
   const handleReset = () => {
-    updateSettings({ eqValues: new Array(10).fill(0), qualityFactor: DEFAULT_QUALITY_FACTOR });
+    updateSettings({ eqValues: new Array(10).fill(0), qualityFactor: DEFAULT_QUALITY_FACTOR, deEsserEnabled: false });
   };
 
   const handleEqChange = (index: number, val: number) => {
@@ -160,7 +168,8 @@ const AudioPanel = () => {
           qualityFactor={qualityFactor}
           onQualityFactorChange={(value) => updateSettings({ ...latestSettingsRef.current, qualityFactor: value })} />;
       case 'acoustic':
-        return <AcousticProcessingView />;
+        return <AcousticProcessingView deEsserEnabled={deEsserEnabled}
+          onDeEsserChange={(enabled) => updateSettings({ ...latestSettingsRef.current, deEsserEnabled: enabled })} />;
       case 'visual':
         return <VisualEffectView />;
       default:

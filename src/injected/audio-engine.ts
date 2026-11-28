@@ -1,4 +1,5 @@
 import { DEFAULT_QUALITY_FACTOR } from '../utils/audio-settings';
+import { createDeEsser } from './de-esser';
 
 interface MediaSourceState {
   node: MediaElementAudioSourceNode;
@@ -12,6 +13,7 @@ export class AudioEngine {
   private filters: BiquadFilterNode[];
   private preamp: GainNode;
   private compressor: DynamicsCompressorNode;
+  private deEsser: ReturnType<typeof createDeEsser>;
   private attachedVideos: Map<HTMLMediaElement, MediaSourceState>;
   private boundResumeContext: () => void;
   private boundHandleVisibilityChange: () => void;
@@ -52,6 +54,8 @@ export class AudioEngine {
     this.compressor.attack.value = 0;
     this.compressor.release.value = 0.25;
 
+    this.deEsser = createDeEsser(this.context);
+
     // 4. Connect the Chain
     this.preamp.connect(this.filters[0]);
 
@@ -59,7 +63,8 @@ export class AudioEngine {
       this.filters[i].connect(this.filters[i + 1]);
     }
 
-    this.filters[this.filters.length - 1].connect(this.compressor);
+    this.filters[this.filters.length - 1].connect(this.deEsser.input);
+    this.deEsser.output.connect(this.compressor);
     this.compressor.connect(this.context.destination);
 
     // 5. Defensive resume handling for suspended contexts
@@ -194,6 +199,10 @@ export class AudioEngine {
     for (const filter of this.filters) {
       filter.Q.value = value;
     }
+  }
+
+  public setDeEsserEnabled(enabled: boolean) {
+    this.deEsser.setEnabled(enabled);
   }
 
   public setEnabled(enabled: boolean) {

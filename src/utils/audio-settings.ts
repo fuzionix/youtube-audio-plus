@@ -9,6 +9,12 @@ export const MAX_QUALITY_FACTOR = 5;
 export interface AudioSettings {
   eqValues: number[];
   qualityFactor: number;
+  deEsserEnabled: boolean;
+}
+
+export function getDeEsserEnabled(settings: unknown): boolean {
+  return !!(settings && typeof settings === 'object' && 'deEsserEnabled' in settings &&
+    settings.deEsserEnabled === true);
 }
 
 export function getQualityFactor(settings: unknown): number {
