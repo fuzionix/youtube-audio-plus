@@ -8,8 +8,8 @@ export const DE_ESSER_PRESET = {
   release: 0.12,
 } as const;
 
-// Web Audio's compressor uses a 6 ms look-ahead. Align the dry and removed
-// band with it so the parallel signals do not comb-filter one another.
+// Web Audio's compressor uses a 6 ms look-ahead. 
+// Align the dry and removed band with it so the parallel signals do not comb-filter one another.
 const COMPRESSOR_LOOKAHEAD_SECONDS = 0.006;
 const BYPASS_SMOOTHING_SECONDS = 0.01;
 
@@ -33,8 +33,8 @@ export function createDeEsser(context: BaseAudioContext) {
   compressor.attack.value = DE_ESSER_PRESET.attack;
   compressor.release.value = DE_ESSER_PRESET.release;
 
-  // The hard-knee compressor automatically adds makeup gain. Cancel it so
-  // quiet sibilants remain unchanged instead of being boosted.
+  // The hard-knee compressor automatically adds makeup gain. 
+  // Cancel it so quiet sibilants remain unchanged instead of being boosted.
   const makeup = context.createGain();
   const makeupDb = 0.6 * -DE_ESSER_PRESET.threshold * (1 - 1 / DE_ESSER_PRESET.ratio);
   makeup.gain.value = Math.pow(10, -makeupDb / 20);

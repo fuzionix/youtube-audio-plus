@@ -3,28 +3,50 @@ import { useTranslation } from '@/utils/i18n';
 interface AcousticProcessingViewProps {
   deEsserEnabled: boolean;
   onDeEsserChange: (enabled: boolean) => void;
+  peakLimiterEnabled: boolean;
+  onPeakLimiterChange: (enabled: boolean) => void;
 }
 
-const AcousticProcessingView = ({ deEsserEnabled, onDeEsserChange }: AcousticProcessingViewProps) => {
+const AcousticProcessingView = ({ deEsserEnabled, onDeEsserChange, peakLimiterEnabled, onPeakLimiterChange }: AcousticProcessingViewProps) => {
   const t = useTranslation();
   return (
     <div className="p-4 min-h-[120px]">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h4 className="m-0 font-medium text-[14px] text-yt-text">{t('deEsser')}</h4>
-          <h6 id="de-esser-description" className="m-0 text-[11px] text-yt-textSecondary">{t('deEsserDescription')}</h6>
+      <div className="flex items-stretch">
+        <div className="flex-1 flex items-center justify-between min-w-0 pr-3">
+          <div>
+            <h4 className="m-0 font-medium text-[14px] text-yt-text">{t('deEsser')}</h4>
+            <h6 id="de-esser-description" className="m-0 text-[11px] text-yt-textSecondary">{t('deEsserDescription')}</h6>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label={t('deEsser')}
+            aria-describedby="de-esser-description"
+            aria-checked={deEsserEnabled}
+            onClick={() => onDeEsserChange(!deEsserEnabled)}
+            className={`relative shrink-0 w-[36px] h-[20px] rounded-full border border-solid cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${deEsserEnabled ? 'bg-yt-red border-yt-red' : 'bg-yt-hover border-yt-borderLight'}`}
+          >
+            <span aria-hidden="true" className={`absolute top-[1px] left-[1px] w-[16px] h-[16px] rounded-full transition-transform bg-white ${deEsserEnabled ? 'translate-x-[16px]' : ''}`} />
+          </button>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-label={t('deEsser')}
-          aria-describedby="de-esser-description"
-          aria-checked={deEsserEnabled}
-          onClick={() => onDeEsserChange(!deEsserEnabled)}
-          className={`relative shrink-0 w-[36px] h-[20px] rounded-full border border-solid cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${deEsserEnabled ? 'bg-yt-red border-yt-red' : 'bg-yt-hover border-yt-borderLight'}`}
-        >
-          <span aria-hidden="true" className={`absolute top-[1px] left-[1px] w-[16px] h-[16px] rounded-full transition-transform bg-white ${deEsserEnabled ? 'translate-x-[16px]' : ''}`} />
-        </button>
+        <div aria-hidden="true" className="w-px shrink-0 bg-yt-borderLight" />
+        <div className="flex-1 flex items-center justify-between min-w-0 pl-3">
+          <div>
+            <h4 className="m-0 font-medium text-[14px] text-yt-text">{t('peakLimiter')}</h4>
+            <h6 id="peak-limiter-description" className="m-0 text-[11px] text-yt-textSecondary">{t('peakLimiterDescription')}</h6>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label={t('peakLimiter')}
+            aria-describedby="peak-limiter-description"
+            aria-checked={peakLimiterEnabled}
+            onClick={() => onPeakLimiterChange(!peakLimiterEnabled)}
+            className={`relative shrink-0 w-[36px] h-[20px] rounded-full border border-solid cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${peakLimiterEnabled ? 'bg-yt-red border-yt-red' : 'bg-yt-hover border-yt-borderLight'}`}
+          >
+            <span aria-hidden="true" className={`absolute top-[1px] left-[1px] w-[16px] h-[16px] rounded-full transition-transform bg-white ${peakLimiterEnabled ? 'translate-x-[16px]' : ''}`} />
+          </button>
+        </div>
       </div>
     </div>
   );

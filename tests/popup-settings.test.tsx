@@ -5,7 +5,7 @@ import PopupSettings from '@/components/popup/PopupSettings';
 
 const get = vi.fn();
 const set = vi.fn();
-const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false };
+const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true };
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue({ ytAudioSettings: initialSettings });
@@ -34,7 +34,7 @@ describe('popup audio settings', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(set).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false },
+      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true },
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
@@ -49,7 +49,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     unmount();
     expect(set).toHaveBeenCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true },
     });
   });
 
@@ -85,7 +85,7 @@ describe('popup audio settings', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true },
     });
   });
 
@@ -105,9 +105,54 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true,
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true, peakLimiterEnabled: true,
     } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
+  it('preserves a disabled limiter when editing EQ and enables it on reset', async () => {
+    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, peakLimiterEnabled: false } });
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: false,
+    } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
+  it('merges a synchronized limiter change into pending popup edits', async () => {
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
+    act(() => listener({ ytAudioSettings: { newValue: {
+      ...initialSettings, eqValues, peakLimiterEnabled: false,
+    } } }, 'sync'));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
+      ...initialSettings, eqValues, peakLimiterEnabled: false,
+    } });
+  });
+
+  it('keeps a pending limiter reset when a matching-EQ storage update arrives', async () => {
+    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, peakLimiterEnabled: false } });
+    render(<PopupSettings onBack={vi.fn()} />);
+    await screen.findByRole('slider', { name: /^Bass\b/ });
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => listener({ ytAudioSettings: { newValue: {
+      ...initialSettings, peakLimiterEnabled: false,
+    } } }, 'sync'));
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
   });

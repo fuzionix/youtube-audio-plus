@@ -10,11 +10,18 @@ export interface AudioSettings {
   eqValues: number[];
   qualityFactor: number;
   deEsserEnabled: boolean;
+  peakLimiterEnabled: boolean;
 }
 
 export function getDeEsserEnabled(settings: unknown): boolean {
   return !!(settings && typeof settings === 'object' && 'deEsserEnabled' in settings &&
     settings.deEsserEnabled === true);
+}
+
+// Old or malformed settings retain the existing default-on limiter behavior.
+export function getPeakLimiterEnabled(settings: unknown): boolean {
+  return !(settings && typeof settings === 'object' && 'peakLimiterEnabled' in settings &&
+    settings.peakLimiterEnabled === false);
 }
 
 export function getQualityFactor(settings: unknown): number {

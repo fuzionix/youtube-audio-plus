@@ -1,0 +1,60 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AudioEngine } from '@/injected/audio-engine';
+
+class FakeNode {
+  connect = vi.fn((destination: FakeNode) => destination);
+  disconnect = vi.fn();
+}
+
+class FakeGain extends FakeNode {
+  gain = { value: 1, setTargetAtTime: vi.fn() };
+}
+
+class FakeAudioContext {
+  static latest: FakeAudioContext;
+  sampleRate = 48000;
+  currentTime = 3;
+  state = 'running';
+  destination = new FakeNode();
+  gains: FakeGain[] = [];
+  source = new FakeNode();
+  createMediaElementSource = vi.fn(() => this.source);
+  addEventListener = vi.fn();
+  createGain = () => { const gain = new FakeGain(); this.gains.push(gain); return gain; };
+  createBiquadFilter = () => Object.assign(new FakeNode(), {
+    type: '', frequency: { value: 0 }, Q: { value: 0 }, gain: { value: 0 },
+  });
+  createDynamicsCompressor = () => Object.assign(new FakeNode(), {
+    threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 },
+  });
+  createDelay = () => Object.assign(new FakeNode(), { delayTime: { value: 0 } });
+
+  constructor() { FakeAudioContext.latest = this; }
+}
+
+describe('audio engine limiter integration', () => {
+  it('switches the limiter without disconnecting or recreating a media source', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const engine = new AudioEngine();
+    const context = FakeAudioContext.latest;
+    const video = document.createElement('video');
+    engine.attach(video);
+    expect(context.source.connect).toHaveBeenLastCalledWith(context.destination);
+    engine.setEnabled(true);
+    expect(context.source.connect).toHaveBeenLastCalledWith(context.gains[0]);
+    const disconnects = context.source.disconnect.mock.calls.length;
+
+    engine.setPeakLimiterEnabled(false);
+    engine.setPeakLimiterEnabled(true);
+    expect(context.gains[9].gain.setTargetAtTime.mock.calls).toEqual([[0, 3, 0.01], [1, 3, 0.01]]);
+    expect(context.gains[10].gain.setTargetAtTime.mock.calls).toEqual([[1, 3, 0.01], [0, 3, 0.01]]);
+    expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
+    expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
+
+    engine.setEnabled(false);
+    expect(context.source.connect).toHaveBeenLastCalledWith(context.destination);
+    engine.setEnabled(true);
+    engine.attach(video);
+    expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
+  });
+});

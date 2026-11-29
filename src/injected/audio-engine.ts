@@ -1,5 +1,6 @@
 import { DEFAULT_QUALITY_FACTOR } from '../utils/audio-settings';
 import { createDeEsser } from './de-esser';
+import { createPeakLimiter } from './peak-limiter';
 
 interface MediaSourceState {
   node: MediaElementAudioSourceNode;
@@ -12,8 +13,8 @@ export class AudioEngine {
   private sources: WeakMap<HTMLMediaElement, MediaSourceState>;
   private filters: BiquadFilterNode[];
   private preamp: GainNode;
-  private compressor: DynamicsCompressorNode;
   private deEsser: ReturnType<typeof createDeEsser>;
+  private peakLimiter: ReturnType<typeof createPeakLimiter>;
   private attachedVideos: Map<HTMLMediaElement, MediaSourceState>;
   private boundResumeContext: () => void;
   private boundHandleVisibilityChange: () => void;
@@ -46,15 +47,9 @@ export class AudioEngine {
       return filter;
     });
 
-    // 3. Create Compressor (Limiter) to prevent clipping
-    this.compressor = this.context.createDynamicsCompressor();
-    this.compressor.threshold.value = -0.5;
-    this.compressor.knee.value = 40;
-    this.compressor.ratio.value = 12;
-    this.compressor.attack.value = 0;
-    this.compressor.release.value = 0.25;
-
+    // 3. Create acoustic processing stages
     this.deEsser = createDeEsser(this.context);
+    this.peakLimiter = createPeakLimiter(this.context);
 
     // 4. Connect the Chain
     this.preamp.connect(this.filters[0]);
@@ -64,8 +59,8 @@ export class AudioEngine {
     }
 
     this.filters[this.filters.length - 1].connect(this.deEsser.input);
-    this.deEsser.output.connect(this.compressor);
-    this.compressor.connect(this.context.destination);
+    this.deEsser.output.connect(this.peakLimiter.input);
+    this.peakLimiter.output.connect(this.context.destination);
 
     // 5. Defensive resume handling for suspended contexts
     this.boundResumeContext = this.resumeContext.bind(this);
@@ -203,6 +198,10 @@ export class AudioEngine {
 
   public setDeEsserEnabled(enabled: boolean) {
     this.deEsser.setEnabled(enabled);
+  }
+
+  public setPeakLimiterEnabled(enabled: boolean) {
+    this.peakLimiter.setEnabled(enabled);
   }
 
   public setEnabled(enabled: boolean) {

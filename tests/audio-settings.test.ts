@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { getDeEsserEnabled, getEqValues, getQualityFactor } from '@/utils/audio-settings';
+import { getDeEsserEnabled, getEqValues, getPeakLimiterEnabled, getQualityFactor } from '@/utils/audio-settings';
 
 describe('audio settings validation', () => {
+  it('defaults the peak limiter on unless explicitly disabled', () => {
+    expect(getPeakLimiterEnabled({ peakLimiterEnabled: false })).toBe(false);
+    for (const settings of [null, {}, { peakLimiterEnabled: true }, { peakLimiterEnabled: 'false' }, { peakLimiterEnabled: 0 }]) {
+      expect(getPeakLimiterEnabled(settings)).toBe(true);
+    }
+  });
+
   it('only enables the de-esser for an explicit boolean true', () => {
     expect(getDeEsserEnabled({ deEsserEnabled: true })).toBe(true);
     for (const settings of [null, {}, { deEsserEnabled: false }, { deEsserEnabled: 'true' }, { deEsserEnabled: 1 }]) {
