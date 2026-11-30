@@ -6,7 +6,7 @@ import styles from '@/index.css?inline';
 import AudioControl from '@/components/AudioControl.tsx';
 import AudioPanelOverlay from '@/components/AudioPanelOverlay.tsx';
 import { EXTENSION_ENABLED_KEY } from '@/utils/extension-state';
-import { getDeEsserEnabled, getEqValues, getPeakLimiterEnabled, getQualityFactor } from '@/utils/audio-settings';
+import { getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor } from '@/utils/audio-settings';
 import { LocaleContext } from '@/utils/i18n';
 import { observeYouTubeLocale, resolveLocale, YOUTUBE_LOCALE_KEY } from '@/utils/locale';
 import type { Locale } from '@/utils/locale';
@@ -51,7 +51,7 @@ const syncSettingsToInjectedScript = async () => {
     const settings = result.ytAudioSettings;
     window.postMessage({
       type: 'YT_AUDIO_UPDATE',
-      payload: { eqValues: getEqValues(settings), qualityFactor: getQualityFactor(settings), deEsserEnabled: getDeEsserEnabled(settings), peakLimiterEnabled: getPeakLimiterEnabled(settings) }
+      payload: { eqValues: getEqValues(settings), qualityFactor: getQualityFactor(settings), deEsserEnabled: getDeEsserEnabled(settings), peakLimiterEnabled: getPeakLimiterEnabled(settings), monoAudioEnabled: getMonoAudioEnabled(settings) }
     }, '*');
   } catch (e) {
     console.error('[YouTube Audio Plus] Failed to sync settings:', e);

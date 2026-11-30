@@ -5,7 +5,7 @@ import PopupSettings from '@/components/popup/PopupSettings';
 
 const get = vi.fn();
 const set = vi.fn();
-const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true };
+const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false };
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue({ ytAudioSettings: initialSettings });
@@ -34,7 +34,7 @@ describe('popup audio settings', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(set).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true },
+      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
@@ -49,7 +49,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     unmount();
     expect(set).toHaveBeenCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
     });
   });
 
@@ -85,7 +85,7 @@ describe('popup audio settings', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
     });
   });
 
@@ -105,7 +105,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true, peakLimiterEnabled: true,
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false,
     } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     act(() => vi.advanceTimersByTime(400));
@@ -120,7 +120,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: false,
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false,
     } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     act(() => vi.advanceTimersByTime(400));
@@ -155,5 +155,34 @@ describe('popup audio settings', () => {
     } } }, 'sync'));
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
+  it('preserves synchronized mono audio during EQ edits and resets it', async () => {
+    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, monoAudioEnabled: true } });
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, eqValues, monoAudioEnabled: true } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, monoAudioEnabled: true } } }, 'sync'));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
+  it('merges a synchronized mono change into pending EQ edits', async () => {
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, eqValues, monoAudioEnabled: true } } }, 'sync'));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, eqValues, monoAudioEnabled: true } });
   });
 });

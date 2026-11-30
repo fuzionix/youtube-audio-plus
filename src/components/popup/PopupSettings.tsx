@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import PopupSlider from '@/components/popup/PopupSlider';
-import { AUDIO_SETTINGS_KEY, BASS_WEIGHTS, DEFAULT_QUALITY_FACTOR, EQ_FREQUENCIES, getDeEsserEnabled, getEqValues, getPeakLimiterEnabled, getQualityFactor, MAX_QUALITY_FACTOR, MIN_QUALITY_FACTOR, TREBLE_WEIGHTS } from '@/utils/audio-settings';
+import { AUDIO_SETTINGS_KEY, BASS_WEIGHTS, DEFAULT_QUALITY_FACTOR, EQ_FREQUENCIES, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor, MAX_QUALITY_FACTOR, MIN_QUALITY_FACTOR, TREBLE_WEIGHTS } from '@/utils/audio-settings';
 import { useTranslation } from '@/utils/i18n';
 
 const hasStorage = () => typeof chrome !== 'undefined' && !!chrome.storage?.sync;
@@ -18,9 +18,11 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   const qualityFactorRef = useRef(DEFAULT_QUALITY_FACTOR);
   const deEsserEnabledRef = useRef(false);
   const peakLimiterEnabledRef = useRef(true);
+  const monoAudioEnabledRef = useRef(false);
   const pendingQualityFactorRef = useRef(false);
   const pendingDeEsserResetRef = useRef(false);
   const pendingPeakLimiterResetRef = useRef(false);
+  const pendingMonoAudioResetRef = useRef(false);
   const pendingRef = useRef<number[] | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const hasValues = values !== null;
@@ -54,7 +56,8 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     pendingQualityFactorRef.current = false;
     pendingDeEsserResetRef.current = false;
     pendingPeakLimiterResetRef.current = false;
-    const settings = { eqValues: pending, qualityFactor: qualityFactorRef.current, deEsserEnabled: deEsserEnabledRef.current, peakLimiterEnabled: peakLimiterEnabledRef.current };
+    pendingMonoAudioResetRef.current = false;
+    const settings = { eqValues: pending, qualityFactor: qualityFactorRef.current, deEsserEnabled: deEsserEnabledRef.current, peakLimiterEnabled: peakLimiterEnabledRef.current, monoAudioEnabled: monoAudioEnabledRef.current };
     try {
       if (hasStorage()) {
         void chrome.storage.sync.set({ [AUDIO_SETTINGS_KEY]: settings }).catch((cause: unknown) => {
@@ -87,6 +90,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
       if (!sameValues || !pendingPeakLimiterResetRef.current) {
         peakLimiterEnabledRef.current = getPeakLimiterEnabled(settings);
       }
+      if (!sameValues || !pendingMonoAudioResetRef.current) {
+        monoAudioEnabledRef.current = getMonoAudioEnabled(settings);
+      }
       if (sameValues) return;
       if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
       timerRef.current = undefined;
@@ -94,6 +100,7 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
       pendingQualityFactorRef.current = false;
       pendingDeEsserResetRef.current = false;
       pendingPeakLimiterResetRef.current = false;
+      pendingMonoAudioResetRef.current = false;
       valuesRef.current = next;
       setValues(next);
     };
@@ -166,7 +173,7 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
           <ArrowLeft size={18} aria-hidden="true" />
         </button>
         <div><h1>{t('audioSettings')}</h1><p>{t('fineTune')}</p></div>
-        <button className="popup-icon-button" type="button" onClick={() => { qualityFactorRef.current = DEFAULT_QUALITY_FACTOR; pendingQualityFactorRef.current = true; deEsserEnabledRef.current = false; pendingDeEsserResetRef.current = true; peakLimiterEnabledRef.current = true; pendingPeakLimiterResetRef.current = true; setQualityFactor(DEFAULT_QUALITY_FACTOR); update(EQ_FREQUENCIES.map(() => 0)); }} disabled={!values} aria-label={t('resetAudioSettings')} title={t('resetAudioSettings')}>
+        <button className="popup-icon-button" type="button" onClick={() => { qualityFactorRef.current = DEFAULT_QUALITY_FACTOR; pendingQualityFactorRef.current = true; deEsserEnabledRef.current = false; pendingDeEsserResetRef.current = true; peakLimiterEnabledRef.current = true; pendingPeakLimiterResetRef.current = true; monoAudioEnabledRef.current = false; pendingMonoAudioResetRef.current = true; setQualityFactor(DEFAULT_QUALITY_FACTOR); update(EQ_FREQUENCIES.map(() => 0)); }} disabled={!values} aria-label={t('resetAudioSettings')} title={t('resetAudioSettings')}>
           <RotateCcw size={17} aria-hidden="true" />
         </button>
       </div>

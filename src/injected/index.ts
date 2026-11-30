@@ -1,5 +1,5 @@
 import { AudioEngine } from './audio-engine';
-import { getDeEsserEnabled, getPeakLimiterEnabled, getQualityFactor } from '../utils/audio-settings';
+import { getDeEsserEnabled, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor } from '../utils/audio-settings';
 
 console.log('[YouTube Audio Plus] Injected script loaded');
 
@@ -28,6 +28,7 @@ window.addEventListener('message', (event) => {
     engine.setQualityFactor(getQualityFactor(event.data.payload));
     engine.setDeEsserEnabled(getDeEsserEnabled(event.data.payload));
     engine.setPeakLimiterEnabled(getPeakLimiterEnabled(event.data.payload));
+    engine.setMonoAudioEnabled(getMonoAudioEnabled(event.data.payload));
   }
 });
 

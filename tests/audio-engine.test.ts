@@ -8,6 +8,9 @@ class FakeNode {
 
 class FakeGain extends FakeNode {
   gain = { value: 1, setTargetAtTime: vi.fn() };
+  channelCount = 2;
+  channelCountMode = 'max';
+  channelInterpretation = 'speakers';
 }
 
 class FakeAudioContext {
@@ -55,6 +58,33 @@ describe('audio engine limiter integration', () => {
     expect(context.source.connect).toHaveBeenLastCalledWith(context.destination);
     engine.setEnabled(true);
     engine.attach(video);
+    expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches mono downmixing without reconnecting the media source', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const engine = new AudioEngine();
+    const context = FakeAudioContext.latest;
+    const video = document.createElement('video');
+    engine.setEnabled(true);
+    engine.attach(video);
+    const output = context.gains[context.gains.length - 1];
+    expect(output.connect).toHaveBeenCalledWith(context.destination);
+    expect(output.channelCount).toBe(1);
+    expect(output.channelInterpretation).toBe('speakers');
+    expect(output.channelCountMode).toBe('max');
+
+    engine.setMonoAudioEnabled(true);
+    expect(output.channelCountMode).toBe('explicit');
+    engine.setEnabled(false);
+    expect(context.source.connect).toHaveBeenLastCalledWith(context.destination);
+    engine.setEnabled(true);
+    expect(context.source.connect).toHaveBeenLastCalledWith(context.gains[0]);
+    expect(output.channelCountMode).toBe('explicit');
+    const disconnects = context.source.disconnect.mock.calls.length;
+    engine.setMonoAudioEnabled(false);
+    expect(output.channelCountMode).toBe('max');
+    expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
     expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
   });
 });

@@ -11,6 +11,12 @@ export interface AudioSettings {
   qualityFactor: number;
   deEsserEnabled: boolean;
   peakLimiterEnabled: boolean;
+  monoAudioEnabled: boolean;
+}
+
+export function getMonoAudioEnabled(settings: unknown): boolean {
+  return !!(settings && typeof settings === 'object' && 'monoAudioEnabled' in settings &&
+    settings.monoAudioEnabled === true);
 }
 
 export function getDeEsserEnabled(settings: unknown): boolean {

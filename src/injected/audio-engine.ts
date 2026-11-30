@@ -15,6 +15,7 @@ export class AudioEngine {
   private preamp: GainNode;
   private deEsser: ReturnType<typeof createDeEsser>;
   private peakLimiter: ReturnType<typeof createPeakLimiter>;
+  private output: GainNode;
   private attachedVideos: Map<HTMLMediaElement, MediaSourceState>;
   private boundResumeContext: () => void;
   private boundHandleVisibilityChange: () => void;
@@ -50,6 +51,9 @@ export class AudioEngine {
     // 3. Create acoustic processing stages
     this.deEsser = createDeEsser(this.context);
     this.peakLimiter = createPeakLimiter(this.context);
+    this.output = this.context.createGain();
+    this.output.channelCount = 1;
+    this.output.channelInterpretation = 'speakers';
 
     // 4. Connect the Chain
     this.preamp.connect(this.filters[0]);
@@ -60,7 +64,8 @@ export class AudioEngine {
 
     this.filters[this.filters.length - 1].connect(this.deEsser.input);
     this.deEsser.output.connect(this.peakLimiter.input);
-    this.peakLimiter.output.connect(this.context.destination);
+    this.peakLimiter.output.connect(this.output);
+    this.output.connect(this.context.destination);
 
     // 5. Defensive resume handling for suspended contexts
     this.boundResumeContext = this.resumeContext.bind(this);
@@ -202,6 +207,11 @@ export class AudioEngine {
 
   public setPeakLimiterEnabled(enabled: boolean) {
     this.peakLimiter.setEnabled(enabled);
+  }
+
+  public setMonoAudioEnabled(enabled: boolean) {
+    // Speakers downmix stereo to (L + R) / 2; the destination upmixes mono to both speakers.
+    this.output.channelCountMode = enabled ? 'explicit' : 'max';
   }
 
   public setEnabled(enabled: boolean) {
