@@ -23,6 +23,83 @@ beforeEach(() => {
 });
 
 describe('popup audio settings', () => {
+  it('shows saved acoustic settings in a collapsible section and persists changes', async () => {
+    let stored = { ...initialSettings, eqValues: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true };
+    get.mockImplementation(() => Promise.resolve({ ytAudioSettings: stored }));
+    set.mockImplementation((items: { ytAudioSettings: typeof initialSettings }) => {
+      stored = items.ytAudioSettings;
+      return Promise.resolve();
+    });
+    const { unmount } = render(<PopupSettings onBack={vi.fn()} />);
+    await screen.findByRole('slider', { name: /^Bass\b/ });
+    const summary = screen.getByText('Acoustic Processing');
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(summary);
+
+    const deEsser = screen.getByRole('switch', { name: 'De-Esser' });
+    const limiter = screen.getByRole('switch', { name: 'Peak Limiter' });
+    const mono = screen.getByRole('switch', { name: 'Mono audio' });
+    expect(deEsser).toBeChecked();
+    expect(limiter).not.toBeChecked();
+    expect(mono).toBeChecked();
+    expect(mono).toHaveAccessibleDescription('Combine left and right channels for mono environments');
+
+    vi.useFakeTimers();
+    fireEvent.click(deEsser);
+    fireEvent.click(limiter);
+    fireEvent.click(mono);
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
+      eqValues: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+    } });
+    unmount();
+
+    vi.useRealTimers();
+    render(<PopupSettings onBack={vi.fn()} />);
+    await screen.findByRole('slider', { name: /^Bass\b/ });
+    fireEvent.click(screen.getByText('Acoustic Processing'));
+    expect(screen.getByRole('switch', { name: 'De-Esser' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Peak Limiter' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Mono audio' })).not.toBeChecked();
+  });
+
+  it('merges synchronized acoustic changes while preserving pending switch edits, and resets the switches', async () => {
+    render(<PopupSettings onBack={vi.fn()} />);
+    await screen.findByRole('slider', { name: /^Bass\b/ });
+    fireEvent.click(screen.getByText('Acoustic Processing'));
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('switch', { name: 'De-Esser' }));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, peakLimiterEnabled: false, monoAudioEnabled: true } } }, 'sync'));
+    expect(screen.getByRole('switch', { name: 'De-Esser' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Peak Limiter' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Mono audio' })).toBeChecked();
+    const eqValues = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, eqValues, qualityFactor: 2, peakLimiterEnabled: false, monoAudioEnabled: true } } }, 'sync'));
+    expect(screen.getByRole('switch', { name: 'De-Esser' })).toBeChecked();
+    expect(screen.getByRole('slider', { name: /^Bass\b/ })).toHaveValue('1');
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
+      ...initialSettings, eqValues, qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true,
+    } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    expect(screen.getByRole('switch', { name: 'De-Esser' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Peak Limiter' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Mono audio' })).not.toBeChecked();
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
+  it('flushes pending acoustic changes when the settings view closes', async () => {
+    const { unmount } = render(<PopupSettings onBack={vi.fn()} />);
+    await screen.findByRole('slider', { name: /^Bass\b/ });
+    fireEvent.click(screen.getByText('Acoustic Processing'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Mono audio' }));
+    unmount();
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, monoAudioEnabled: true } });
+  });
+
   it('debounces weighted changes and saves a reset', async () => {
     render(<PopupSettings onBack={vi.fn()} />);
     const bass = await screen.findByRole('slider', { name: /^Bass\b/ });

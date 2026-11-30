@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { ArrowLeft, ChevronDown, KeyboardMusic, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import PopupSlider from '@/components/popup/PopupSlider';
 import { AUDIO_SETTINGS_KEY, BASS_WEIGHTS, DEFAULT_QUALITY_FACTOR, EQ_FREQUENCIES, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor, MAX_QUALITY_FACTOR, MIN_QUALITY_FACTOR, TREBLE_WEIGHTS } from '@/utils/audio-settings';
 import { useTranslation } from '@/utils/i18n';
@@ -10,6 +10,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   const t = useTranslation();
   const [values, setValues] = useState<number[] | null>(null);
   const [qualityFactor, setQualityFactor] = useState(DEFAULT_QUALITY_FACTOR);
+  const [deEsserEnabled, setDeEsserEnabled] = useState(false);
+  const [peakLimiterEnabled, setPeakLimiterEnabled] = useState(true);
+  const [monoAudioEnabled, setMonoAudioEnabled] = useState(false);
   const [error, setError] = useState<'saveSettingsError' | 'loadSettingsError' | null>(null);
   const [canScrollDown, setCanScrollDown] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -20,9 +23,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   const peakLimiterEnabledRef = useRef(true);
   const monoAudioEnabledRef = useRef(false);
   const pendingQualityFactorRef = useRef(false);
-  const pendingDeEsserResetRef = useRef(false);
-  const pendingPeakLimiterResetRef = useRef(false);
-  const pendingMonoAudioResetRef = useRef(false);
+  const pendingDeEsserRef = useRef(false);
+  const pendingPeakLimiterRef = useRef(false);
+  const pendingMonoAudioRef = useRef(false);
   const pendingRef = useRef<number[] | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const hasValues = values !== null;
@@ -54,9 +57,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     if (!pending) return;
     pendingRef.current = null;
     pendingQualityFactorRef.current = false;
-    pendingDeEsserResetRef.current = false;
-    pendingPeakLimiterResetRef.current = false;
-    pendingMonoAudioResetRef.current = false;
+    pendingDeEsserRef.current = false;
+    pendingPeakLimiterRef.current = false;
+    pendingMonoAudioRef.current = false;
     const settings = { eqValues: pending, qualityFactor: qualityFactorRef.current, deEsserEnabled: deEsserEnabledRef.current, peakLimiterEnabled: peakLimiterEnabledRef.current, monoAudioEnabled: monoAudioEnabledRef.current };
     try {
       if (hasStorage()) {
@@ -84,23 +87,30 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
         qualityFactorRef.current = nextQualityFactor;
         setQualityFactor(nextQualityFactor);
       }
-      if (!sameValues || !pendingDeEsserResetRef.current) {
+      if (!pendingDeEsserRef.current) {
         deEsserEnabledRef.current = getDeEsserEnabled(settings);
+        setDeEsserEnabled(deEsserEnabledRef.current);
       }
-      if (!sameValues || !pendingPeakLimiterResetRef.current) {
+      if (!pendingPeakLimiterRef.current) {
         peakLimiterEnabledRef.current = getPeakLimiterEnabled(settings);
+        setPeakLimiterEnabled(peakLimiterEnabledRef.current);
       }
-      if (!sameValues || !pendingMonoAudioResetRef.current) {
+      if (!pendingMonoAudioRef.current) {
         monoAudioEnabledRef.current = getMonoAudioEnabled(settings);
+        setMonoAudioEnabled(monoAudioEnabledRef.current);
       }
       if (sameValues) return;
-      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
-      timerRef.current = undefined;
-      pendingRef.current = null;
+      if (pendingRef.current && (pendingDeEsserRef.current || pendingPeakLimiterRef.current || pendingMonoAudioRef.current)) {
+        pendingRef.current = next;
+      } else {
+        if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+        timerRef.current = undefined;
+        pendingRef.current = null;
+        pendingDeEsserRef.current = false;
+        pendingPeakLimiterRef.current = false;
+        pendingMonoAudioRef.current = false;
+      }
       pendingQualityFactorRef.current = false;
-      pendingDeEsserResetRef.current = false;
-      pendingPeakLimiterResetRef.current = false;
-      pendingMonoAudioResetRef.current = false;
       valuesRef.current = next;
       setValues(next);
     };
@@ -166,6 +176,40 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     update(valuesRef.current);
   };
 
+  const toggleAcousticSetting = (
+    valueRef: RefObject<boolean>,
+    pendingSettingRef: RefObject<boolean>,
+    setEnabled: (enabled: boolean) => void,
+  ) => {
+    if (!valuesRef.current) return;
+    valueRef.current = !valueRef.current;
+    pendingSettingRef.current = true;
+    setEnabled(valueRef.current);
+    update(valuesRef.current);
+  };
+
+  const resetSettings = () => {
+    qualityFactorRef.current = DEFAULT_QUALITY_FACTOR;
+    pendingQualityFactorRef.current = true;
+    deEsserEnabledRef.current = false;
+    pendingDeEsserRef.current = true;
+    peakLimiterEnabledRef.current = true;
+    pendingPeakLimiterRef.current = true;
+    monoAudioEnabledRef.current = false;
+    pendingMonoAudioRef.current = true;
+    setQualityFactor(DEFAULT_QUALITY_FACTOR);
+    setDeEsserEnabled(false);
+    setPeakLimiterEnabled(true);
+    setMonoAudioEnabled(false);
+    update(EQ_FREQUENCIES.map(() => 0));
+  };
+
+  const retrySave = () => {
+    if (!values) return;
+    update(values);
+    save();
+  };
+
   return (
     <main className="popup-settings">
       <div className="popup-settings-heading">
@@ -173,11 +217,11 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
           <ArrowLeft size={18} aria-hidden="true" />
         </button>
         <div><h1>{t('audioSettings')}</h1><p>{t('fineTune')}</p></div>
-        <button className="popup-icon-button" type="button" onClick={() => { qualityFactorRef.current = DEFAULT_QUALITY_FACTOR; pendingQualityFactorRef.current = true; deEsserEnabledRef.current = false; pendingDeEsserResetRef.current = true; peakLimiterEnabledRef.current = true; pendingPeakLimiterResetRef.current = true; monoAudioEnabledRef.current = false; pendingMonoAudioResetRef.current = true; setQualityFactor(DEFAULT_QUALITY_FACTOR); update(EQ_FREQUENCIES.map(() => 0)); }} disabled={!values} aria-label={t('resetAudioSettings')} title={t('resetAudioSettings')}>
+        <button className="popup-icon-button" type="button" onClick={resetSettings} disabled={!values} aria-label={t('resetAudioSettings')} title={t('resetAudioSettings')}>
           <RotateCcw size={17} aria-hidden="true" />
         </button>
       </div>
-      {error && <div className="popup-error" role="alert">{t(error)} {values && <button type="button" onClick={() => { update(values); save(); }}>{t('retry')}</button>}</div>}
+      {error && <div className="popup-error" role="alert">{t(error)} {values && <button type="button" onClick={retrySave}>{t('retry')}</button>}</div>}
       {values ? <div className={`popup-settings-scroll${canScrollDown ? ' can-scroll-down' : ''}`}>
         <div className="popup-settings-content" ref={scrollRef}>
           <div ref={scrollContentRef}>
@@ -187,13 +231,13 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
                 <PopupSlider key={label} label={label} value={values[index]} onChange={(value) => updateWeighted(value, weights)} />
               ))}
             </section>
-            <details className="popup-equalizer">
-              <summary className="popup-equalizer-heading">
-                <span className="popup-equalizer-icon"><SlidersHorizontal size={16} aria-hidden="true" /></span>
-                <span className="popup-equalizer-title"><strong>{t('equalizer')}</strong><span>{t('frequencyBands')}</span></span>
-                <ChevronDown className="popup-equalizer-chevron" size={17} aria-hidden="true" />
+            <details className="popup-controller">
+              <summary className="popup-controller-heading">
+                <span className="popup-controller-icon"><SlidersHorizontal size={16} aria-hidden="true" /></span>
+                <span className="popup-controller-title"><strong>{t('equalizer')}</strong><span>{t('frequencyBands')}</span></span>
+                <ChevronDown className="popup-controller-chevron" size={17} aria-hidden="true" />
               </summary>
-              <div className="popup-equalizer-bands">
+              <div className="popup-controller-bands">
                 {EQ_FREQUENCIES.map((frequency, index) => (
                   <PopupSlider key={frequency} label={`${frequency}`} unit="Hz" value={values[index]} onChange={(value) => {
                     const next = [...(valuesRef.current ?? values)];
@@ -204,6 +248,30 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
                 <div className="popup-quality-factor">
                   <PopupSlider label={t('qualityFactor')} value={qualityFactor} min={MIN_QUALITY_FACTOR} max={MAX_QUALITY_FACTOR} bipolar={false} valueUnit="" onChange={updateQualityFactor} />
                 </div>
+              </div>
+            </details>
+            <details className="popup-controller">
+              <summary className="popup-controller-heading">
+                <span className="popup-controller-icon"><KeyboardMusic size={16} aria-hidden="true" /></span>
+                <span className="popup-controller-title"><strong>{t('acoustic')}</strong><span>{t('acousticDescription')}</span></span>
+                <ChevronDown className="popup-controller-chevron" size={17} aria-hidden="true" />
+              </summary>
+              <div className="popup-acoustic-controls">
+                {[
+                  { id: 'de-esser', label: t('deEsser'), description: t('deEsserDescription'), enabled: deEsserEnabled, valueRef: deEsserEnabledRef, pendingRef: pendingDeEsserRef, setEnabled: setDeEsserEnabled },
+                  { id: 'peak-limiter', label: t('peakLimiter'), description: t('peakLimiterDescription'), enabled: peakLimiterEnabled, valueRef: peakLimiterEnabledRef, pendingRef: pendingPeakLimiterRef, setEnabled: setPeakLimiterEnabled },
+                  { id: 'mono-audio', label: t('monoAudio'), description: t('monoAudioDescription'), enabled: monoAudioEnabled, valueRef: monoAudioEnabledRef, pendingRef: pendingMonoAudioRef, setEnabled: setMonoAudioEnabled },
+                ].map(({ id, label, description, enabled, valueRef, pendingRef: pendingSettingRef, setEnabled }) => (
+                  <div className="popup-acoustic-row" key={id}>
+                    <div className="popup-acoustic-copy">
+                      <strong id={`popup-${id}-label`}>{label}</strong>
+                      <span id={`popup-${id}-description`}>{description}</span>
+                    </div>
+                    <button className="popup-switch" type="button" role="switch" aria-checked={enabled} aria-labelledby={`popup-${id}-label`} aria-describedby={`popup-${id}-description`} onClick={() => toggleAcousticSetting(valueRef, pendingSettingRef, setEnabled)}>
+                      <span className="popup-switch-thumb" />
+                    </button>
+                  </div>
+                ))}
               </div>
             </details>
           </div>

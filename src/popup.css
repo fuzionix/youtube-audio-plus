@@ -338,11 +338,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.popup-equalizer {
+.popup-controller {
   border-top: 1px solid #ededed;
 }
 
-.popup-equalizer-heading {
+.popup-controller-heading {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -352,16 +352,16 @@
   list-style: none;
 }
 
-.popup-equalizer-heading::-webkit-details-marker {
+.popup-controller-heading::-webkit-details-marker {
   display: none;
 }
 
-.popup-equalizer-heading:focus-visible {
+.popup-controller-heading:focus-visible {
   outline: 2px solid #065fd4;
   outline-offset: -2px;
 }
 
-.popup-equalizer-icon {
+.popup-controller-icon {
   display: grid;
   place-items: center;
   width: 34px;
@@ -372,32 +372,32 @@
   color: #d9002b;
 }
 
-.popup-equalizer-title {
+.popup-controller-title {
   display: flex;
   flex: 1;
   flex-direction: column;
 }
 
-.popup-equalizer-title strong {
+.popup-controller-title strong {
   font-size: 13px;
   font-weight: 600;
 }
 
-.popup-equalizer-title span {
+.popup-controller-title span {
   color: #737373;
   font-size: 11px;
 }
 
-.popup-equalizer-chevron {
+.popup-controller-chevron {
   color: #737373;
   transition: transform 160ms ease;
 }
 
-.popup-equalizer[open] .popup-equalizer-chevron {
+.popup-controller[open] .popup-controller-chevron {
   transform: rotate(180deg);
 }
 
-.popup-equalizer-bands {
+.popup-controller-bands {
   padding: 0 2px 8px;
 }
 
@@ -409,6 +409,37 @@
 
 .popup-quality-factor .popup-setting-row {
   grid-template-columns: 90px minmax(0, 1fr) 40px;
+}
+
+.popup-acoustic-controls {
+  padding: 0 2px 8px;
+}
+
+.popup-acoustic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.popup-acoustic-row + .popup-acoustic-row {
+  border-top: 1px solid #ededed;
+}
+
+.popup-acoustic-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.popup-acoustic-copy strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.popup-acoustic-copy span {
+  color: #737373;
+  font-size: 11px;
 }
 
 .popup-settings-loading {
