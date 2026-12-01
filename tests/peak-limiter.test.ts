@@ -29,7 +29,11 @@ describe('peak limiter graph', () => {
     const context = {
       currentTime: 3,
       sampleRate: 44100,
-      createGain: () => { const gain = new FakeGain(); gains.push(gain); return gain; },
+      createGain: () => {
+        const gain = new FakeGain();
+        gains.push(gain);
+        return gain;
+      },
       createDynamicsCompressor: () => compressor,
       createDelay: () => delay,
     };

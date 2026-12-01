@@ -9,12 +9,16 @@ let extensionEnabled = false;
 // 1. Listen for messages from the React UI (Content Script)
 window.addEventListener('message', (event) => {
   // Security check: ensure message is from the same window
-  if (event.source !== window) return;
+  if (event.source !== window) {
+    return;
+  }
 
   if (event.data?.type === 'YT_AUDIO_ENABLED' && typeof event.data.payload?.enabled === 'boolean') {
     extensionEnabled = event.data.payload.enabled;
     engine.setEnabled(extensionEnabled);
-    if (extensionEnabled) attachToVideos();
+    if (extensionEnabled) {
+      attachToVideos();
+    }
   }
 
   if (event.data?.type === 'YT_AUDIO_UPDATE') {
@@ -34,7 +38,9 @@ window.addEventListener('message', (event) => {
 
 // 2. Observer to attach to existing and new videos
 const attachToVideos = () => {
-  if (!extensionEnabled) return;
+  if (!extensionEnabled) {
+    return;
+  }
   const videos = document.querySelectorAll('video');
   videos.forEach((v) => engine.attach(v));
 };
@@ -42,8 +48,12 @@ const attachToVideos = () => {
 const observer = new MutationObserver((mutations) => {
   for (const mutation of mutations) {
     for (const node of mutation.addedNodes) {
-      if (!extensionEnabled || !(node instanceof Element) || !node.isConnected) continue;
-      if (node instanceof HTMLVideoElement) engine.attach(node);
+      if (!extensionEnabled || !(node instanceof Element) || !node.isConnected) {
+        continue;
+      }
+      if (node instanceof HTMLVideoElement) {
+        engine.attach(node);
+      }
       node.querySelectorAll('video').forEach((video) => engine.attach(video));
     }
   }

@@ -13,7 +13,9 @@ const AudioPanelOverlay = () => {
     window.addEventListener('YT_AUDIO_PLUS_TOGGLE', handleToggle);
     
     const handleClickOutside = (event: MouseEvent) => {
-      if (!isOpen) return;
+      if (!isOpen) {
+        return;
+      }
       
       const path = event.composedPath();
       
@@ -22,7 +24,9 @@ const AudioPanelOverlay = () => {
         el.id === 'yt-audio-plus-button' || el.closest?.('#yt-audio-plus-button')
       );
       
-      if (isButtonClick) return;
+      if (isButtonClick) {
+        return;
+      }
       
       if (panelRef.current && !path.includes(panelRef.current)) {
         setIsOpen(false);

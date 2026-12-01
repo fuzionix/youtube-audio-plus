@@ -33,7 +33,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const scroll = scrollRef.current;
     const content = scrollContentRef.current;
-    if (!scroll || !content) return;
+    if (!scroll || !content) {
+      return;
+    }
 
     const updateScrollIndicator = () => {
       setCanScrollDown(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 1);
@@ -51,10 +53,14 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   }, [hasValues]);
 
   const save = useCallback(() => {
-    if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    if (timerRef.current !== undefined) {
+      window.clearTimeout(timerRef.current);
+    }
     timerRef.current = undefined;
     const pending = pendingRef.current;
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     pendingRef.current = null;
     pendingQualityFactorRef.current = false;
     pendingDeEsserRef.current = false;
@@ -99,11 +105,15 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
         monoAudioEnabledRef.current = getMonoAudioEnabled(settings);
         setMonoAudioEnabled(monoAudioEnabledRef.current);
       }
-      if (sameValues) return;
+      if (sameValues) {
+        return;
+      }
       if (pendingRef.current && (pendingDeEsserRef.current || pendingPeakLimiterRef.current || pendingMonoAudioRef.current)) {
         pendingRef.current = next;
       } else {
-        if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+        if (timerRef.current !== undefined) {
+          window.clearTimeout(timerRef.current);
+        }
         timerRef.current = undefined;
         pendingRef.current = null;
         pendingDeEsserRef.current = false;
@@ -123,17 +133,24 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     const localListener = (event: StorageEvent) => {
       if (event.storageArea === localStorage && (event.key === AUDIO_SETTINGS_KEY || event.key === null)) {
         changed = true;
-        try { applySettings(event.newValue ? JSON.parse(event.newValue) : null); }
-        catch { applySettings(null); }
+        try {
+          applySettings(event.newValue ? JSON.parse(event.newValue) : null);
+        } catch {
+          applySettings(null);
+        }
       }
     };
     if (hasStorage()) {
       chrome.storage.onChanged.addListener(listener);
       void chrome.storage.sync.get(AUDIO_SETTINGS_KEY).then((result) => {
-        if (active && !changed) applySettings(result[AUDIO_SETTINGS_KEY]);
+        if (active && !changed) {
+          applySettings(result[AUDIO_SETTINGS_KEY]);
+        }
       }).catch((cause: unknown) => {
         console.error('[YouTube Audio Plus] Failed to load audio settings:', cause);
-        if (active) setError('loadSettingsError');
+        if (active) {
+          setError('loadSettingsError');
+        }
       });
     } else {
       window.addEventListener('storage', localListener);
@@ -147,8 +164,11 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     window.addEventListener('pagehide', save);
     return () => {
       active = false;
-      if (hasStorage()) chrome.storage.onChanged.removeListener(listener);
-      else window.removeEventListener('storage', localListener);
+      if (hasStorage()) {
+        chrome.storage.onChanged.removeListener(listener);
+      } else {
+        window.removeEventListener('storage', localListener);
+      }
       window.removeEventListener('pagehide', save);
       save();
     };
@@ -159,17 +179,23 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     setValues(next);
     setError(null);
     pendingRef.current = next;
-    if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
+    if (timerRef.current !== undefined) {
+      window.clearTimeout(timerRef.current);
+    }
     timerRef.current = window.setTimeout(save, 400);
   };
 
   const updateWeighted = (value: number, weights: number[]) => {
-    if (!valuesRef.current) return;
+    if (!valuesRef.current) {
+      return;
+    }
     update(valuesRef.current.map((current, index) => weights[index] ? value * weights[index] : current));
   };
 
   const updateQualityFactor = (value: number) => {
-    if (!valuesRef.current) return;
+    if (!valuesRef.current) {
+      return;
+    }
     qualityFactorRef.current = value;
     pendingQualityFactorRef.current = true;
     setQualityFactor(value);
@@ -181,7 +207,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     pendingSettingRef: RefObject<boolean>,
     setEnabled: (enabled: boolean) => void,
   ) => {
-    if (!valuesRef.current) return;
+    if (!valuesRef.current) {
+      return;
+    }
     valueRef.current = !valueRef.current;
     pendingSettingRef.current = true;
     setEnabled(valueRef.current);
@@ -205,7 +233,9 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   };
 
   const retrySave = () => {
-    if (!values) return;
+    if (!values) {
+      return;
+    }
     update(values);
     save();
   };

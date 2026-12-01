@@ -23,7 +23,11 @@ class FakeAudioContext {
   source = new FakeNode();
   createMediaElementSource = vi.fn(() => this.source);
   addEventListener = vi.fn();
-  createGain = () => { const gain = new FakeGain(); this.gains.push(gain); return gain; };
+  createGain = () => {
+    const gain = new FakeGain();
+    this.gains.push(gain);
+    return gain;
+  };
   createBiquadFilter = () => Object.assign(new FakeNode(), {
     type: '', frequency: { value: 0 }, Q: { value: 0 }, gain: { value: 0 },
   });
@@ -32,7 +36,9 @@ class FakeAudioContext {
   });
   createDelay = () => Object.assign(new FakeNode(), { delayTime: { value: 0 } });
 
-  constructor() { FakeAudioContext.latest = this; }
+  constructor() {
+    FakeAudioContext.latest = this;
+  }
 }
 
 describe('audio engine limiter integration', () => {

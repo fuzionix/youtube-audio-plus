@@ -28,7 +28,9 @@ const renderRoot = (root: Root, component: React.ReactNode) => {
 
 observeYouTubeLocale(document.documentElement, (language) => {
   locale = resolveLocale(language);
-  for (const { root, component } of mountedRoots.values()) renderRoot(root, component);
+  for (const { root, component } of mountedRoots.values()) {
+    renderRoot(root, component);
+  }
   void chrome.storage.local.set({ [YOUTUBE_LOCALE_KEY]: language }).catch((error: unknown) => {
     console.error('[YouTube Audio Plus] Failed to save YouTube language:', error);
   });
@@ -38,10 +40,14 @@ const syncSettingsToInjectedScript = async () => {
   const revision = ++settingsRevision;
   try {
     const result = await chrome.storage.sync.get(['ytAudioSettings', EXTENSION_ENABLED_KEY]);
-    if (revision !== settingsRevision) return;
+    if (revision !== settingsRevision) {
+      return;
+    }
 
     extensionEnabled = result[EXTENSION_ENABLED_KEY] !== false;
-    if (extensionEnabled) injectEngine();
+    if (extensionEnabled) {
+      injectEngine();
+    }
     window.postMessage({
       type: 'YT_AUDIO_ENABLED',
       payload: { enabled: extensionEnabled },
@@ -60,7 +66,9 @@ const syncSettingsToInjectedScript = async () => {
 
 // Listen for the Injected Script to say it's ready
 window.addEventListener('message', (event) => {
-  if (event.source !== window) return;
+  if (event.source !== window) {
+    return;
+  }
   if (event.data?.type === 'YT_AUDIO_PLUS_READY') {
     syncSettingsToInjectedScript();
   }
@@ -76,7 +84,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // 1. Inject the Main World script
 let engineInjected = false;
 const injectEngine = () => {
-  if (engineInjected) return;
+  if (engineInjected) {
+    return;
+  }
   engineInjected = true;
   const script = document.createElement('script');
   script.id = 'yt-audio-plus-engine';
@@ -93,7 +103,9 @@ const injectEngine = () => {
 
 // 2. Helper to Create Shadow Root with Styles
 const createShadowRoot = (containerId: string, parent: Element) => {
-  if (parent.querySelector(`#${containerId}`)) return null;
+  if (parent.querySelector(`#${containerId}`)) {
+    return null;
+  }
 
   const container = document.createElement('div');
   container.id = containerId;
@@ -129,13 +141,19 @@ const getMainPlayer = (): HTMLElement | null => {
 // 3. Inject Control Button
 const injectButton = () => {
   const player = getMainPlayer();
-  if (!player) return;
+  if (!player) {
+    return;
+  }
 
   const leftControls = player.querySelector<HTMLElement>('.ytp-left-controls');
-  if (!leftControls) return;
+  if (!leftControls) {
+    return;
+  }
 
   const shadow = createShadowRoot('yt-audio-plus-button', leftControls);
-  if (!shadow) return;
+  if (!shadow) {
+    return;
+  }
 
   const mountPoint = document.createElement('div');
   mountPoint.className = 'flex items-center h-full';
@@ -150,10 +168,14 @@ const injectButton = () => {
 // 4. Inject Panel Overlay
 const injectPanel = () => {
   const player = getMainPlayer();
-  if (!player) return;
+  if (!player) {
+    return;
+  }
 
   const shadow = createShadowRoot('yt-audio-plus-panel', player);
-  if (!shadow) return;
+  if (!shadow) {
+    return;
+  }
 
   const mountPoint = document.createElement('div');
 
@@ -179,19 +201,29 @@ const ensureMounted = () => {
       mountedRoots.delete(id);
     }
   }
-  if (!extensionEnabled) return;
-  if (!document.querySelector('#yt-audio-plus-button')) injectButton();
-  if (!document.querySelector('#yt-audio-plus-panel')) injectPanel();
+  if (!extensionEnabled) {
+    return;
+  }
+  if (!document.querySelector('#yt-audio-plus-button')) {
+    injectButton();
+  }
+  if (!document.querySelector('#yt-audio-plus-panel')) {
+    injectPanel();
+  }
 };
 
 const scheduleMountCheck = () => {
-  if (mountCheckTimer) clearTimeout(mountCheckTimer);
+  if (mountCheckTimer) {
+    clearTimeout(mountCheckTimer);
+  }
   mountCheckTimer = window.setTimeout(ensureMounted, MOUNT_CHECK_DELAY);
 };
 
 const observer = new MutationObserver((mutations) => {
   const hasAddedNodes = mutations.some((m) => m.addedNodes.length > 0);
-  if (!hasAddedNodes) return;
+  if (!hasAddedNodes) {
+    return;
+  }
 
   scheduleMountCheck();
 });

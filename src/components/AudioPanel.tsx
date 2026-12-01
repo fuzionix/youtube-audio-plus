@@ -37,12 +37,16 @@ const AudioPanel = () => {
   } = useViewNavigation();
 
   useEffect(() => {
-    if (typeof chrome === "undefined" || !chrome.storage) return;
+    if (typeof chrome === "undefined" || !chrome.storage) {
+      return;
+    }
     let active = true;
     let changed = false;
 
     const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      if (area !== "sync" || !changes.ytAudioSettings) return;
+      if (area !== "sync" || !changes.ytAudioSettings) {
+        return;
+      }
       changed = true;
       const values = getEqValues(changes.ytAudioSettings.newValue);
       const nextQualityFactor = getQualityFactor(changes.ytAudioSettings.newValue);
@@ -53,9 +57,13 @@ const AudioPanel = () => {
         if (nextQualityFactor === latestSettingsRef.current.qualityFactor &&
           nextDeEsserEnabled === latestSettingsRef.current.deEsserEnabled &&
           nextPeakLimiterEnabled === latestSettingsRef.current.peakLimiterEnabled &&
-          nextMonoAudioEnabled === latestSettingsRef.current.monoAudioEnabled) return;
+          nextMonoAudioEnabled === latestSettingsRef.current.monoAudioEnabled) {
+          return;
+        }
         latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled };
-        if (pendingSettingsRef.current) pendingSettingsRef.current = latestSettingsRef.current;
+        if (pendingSettingsRef.current) {
+          pendingSettingsRef.current = latestSettingsRef.current;
+        }
         setQualityFactor(nextQualityFactor);
         setDeEsserEnabled(nextDeEsserEnabled);
         setPeakLimiterEnabled(nextPeakLimiterEnabled);
@@ -63,7 +71,9 @@ const AudioPanel = () => {
         return;
       }
 
-      if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
+      if (persistTimerRef.current) {
+        window.clearTimeout(persistTimerRef.current);
+      }
       persistTimerRef.current = undefined;
       pendingSettingsRef.current = undefined;
       latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled };
@@ -76,7 +86,9 @@ const AudioPanel = () => {
 
     chrome.storage.onChanged.addListener(listener);
     chrome.storage.sync.get(["ytAudioSettings"], (result) => {
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       if (chrome.runtime.lastError) {
         console.error("[YouTube Audio Plus] Failed to load settings:", chrome.runtime.lastError.message);
       } else if (!changed) {
@@ -101,7 +113,9 @@ const AudioPanel = () => {
   }, []);
 
   const persistToStorage = useCallback((settings: AudioSettings) => {
-    if (typeof chrome === "undefined" || !chrome.storage) return;
+    if (typeof chrome === "undefined" || !chrome.storage) {
+      return;
+    }
 
     chrome.storage.sync.set({ ytAudioSettings: settings }, () => {
       if (chrome.runtime.lastError) {
@@ -114,7 +128,9 @@ const AudioPanel = () => {
   }, []);
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded) {
+      return;
+    }
 
     window.postMessage(
       {
@@ -147,9 +163,13 @@ const AudioPanel = () => {
     setDeEsserEnabled(settings.deEsserEnabled);
     setPeakLimiterEnabled(settings.peakLimiterEnabled);
     setMonoAudioEnabled(settings.monoAudioEnabled);
-    if (persistTimerRef.current) window.clearTimeout(persistTimerRef.current);
+    if (persistTimerRef.current) {
+      window.clearTimeout(persistTimerRef.current);
+    }
     persistTimerRef.current = window.setTimeout(() => {
-      if (pendingSettingsRef.current) persistToStorage(pendingSettingsRef.current);
+      if (pendingSettingsRef.current) {
+        persistToStorage(pendingSettingsRef.current);
+      }
       pendingSettingsRef.current = undefined;
       persistTimerRef.current = undefined;
     }, STORAGE_PERSIST_DELAY_MS);
@@ -197,7 +217,9 @@ const AudioPanel = () => {
     }
   };
 
-  if (!isLoaded) return null;
+  if (!isLoaded) {
+    return null;
+  }
 
   return (
     <div className="w-[380px] min-h-40 p-2.5 overflow-hidden text-yt-text font-sans">

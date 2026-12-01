@@ -36,8 +36,16 @@ describe('de-esser graph', () => {
     const context = {
       sampleRate: 48000,
       currentTime: 3,
-      createGain: () => { const gain = new FakeGain(); gains.push(gain); return gain; },
-      createDelay: () => { const delay = new FakeDelay(); delays.push(delay); return delay; },
+      createGain: () => {
+        const gain = new FakeGain();
+        gains.push(gain);
+        return gain;
+      },
+      createDelay: () => {
+        const delay = new FakeDelay();
+        delays.push(delay);
+        return delay;
+      },
       createBiquadFilter: () => filter,
       createDynamicsCompressor: () => compressor,
     };

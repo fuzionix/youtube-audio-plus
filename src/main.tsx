@@ -14,17 +14,23 @@ export function Popup() {
   }, [locale])
 
   useEffect(() => {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return
+    if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+      return
+    }
     let active = true
     let changed = false
     const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-      if (area !== 'local' || !changes[YOUTUBE_LOCALE_KEY]) return
+      if (area !== 'local' || !changes[YOUTUBE_LOCALE_KEY]) {
+        return
+      }
       changed = true
       setLocale(resolveLocale(changes[YOUTUBE_LOCALE_KEY].newValue))
     }
     chrome.storage.onChanged.addListener(listener)
     void chrome.storage.local.get(YOUTUBE_LOCALE_KEY).then((result) => {
-      if (active && !changed) setLocale(resolveLocale(result[YOUTUBE_LOCALE_KEY]))
+      if (active && !changed) {
+        setLocale(resolveLocale(result[YOUTUBE_LOCALE_KEY]))
+      }
     }).catch((error: unknown) => {
       console.error('[YouTube Audio Plus] Failed to load YouTube language:', error)
     })

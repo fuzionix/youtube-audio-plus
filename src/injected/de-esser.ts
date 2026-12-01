@@ -57,7 +57,9 @@ export function createDeEsser(context: BaseAudioContext) {
     input,
     output,
     setEnabled(next: boolean) {
-      if (enabled === next) return;
+      if (enabled === next) {
+        return;
+      }
       enabled = next;
       correction.gain.setTargetAtTime(next ? 1 : 0, context.currentTime, BYPASS_SMOOTHING_SECONDS);
     },

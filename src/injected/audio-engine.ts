@@ -139,7 +139,9 @@ export class AudioEngine {
 
   private handleMediaEvent(event: Event) {
     const video = event.currentTarget;
-    if (!(video instanceof HTMLMediaElement)) return;
+    if (!(video instanceof HTMLMediaElement)) {
+      return;
+    }
 
     if (event.type === 'play' || event.type === 'enterpictureinpicture' ||
       (event.type === 'volumechange' && this.isAudible(video))) {
@@ -215,7 +217,9 @@ export class AudioEngine {
   }
 
   public setEnabled(enabled: boolean) {
-    if (this.enabled === enabled) return;
+    if (this.enabled === enabled) {
+      return;
+    }
     this.enabled = enabled;
 
     // Keep each media source alive: recreating it would break playback.

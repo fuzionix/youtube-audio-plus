@@ -20,10 +20,14 @@ export function useExtensionEnabled() {
     });
 
     readExtensionEnabled().then((value) => {
-      if (active && !changed) setEnabled(value);
+      if (active && !changed) {
+        setEnabled(value);
+      }
     }).catch((cause: unknown) => {
       console.error('[YouTube Audio Plus] Failed to load extension state:', cause);
-      if (active) setError('loadPreferenceError');
+      if (active) {
+        setError('loadPreferenceError');
+      }
     });
 
     return () => {
@@ -33,7 +37,9 @@ export function useExtensionEnabled() {
   }, [attempt]);
 
   const toggle = async () => {
-    if (enabled === null || saving) return;
+    if (enabled === null || saving) {
+      return;
+    }
     const nextEnabled = !enabled;
     setSaving(true);
     setError(null);
