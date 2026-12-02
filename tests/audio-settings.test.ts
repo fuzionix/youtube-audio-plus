@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor } from '@/utils/audio-settings';
+import { getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getNightModeEnabled, getPeakLimiterEnabled, getQualityFactor } from '@/utils/audio-settings';
 
 describe('audio settings validation', () => {
+  it('only enables night mode for an explicit boolean true', () => {
+    expect(getNightModeEnabled({ nightModeEnabled: true })).toBe(true);
+    for (const settings of [null, {}, { nightModeEnabled: false }, { nightModeEnabled: 'true' }, { nightModeEnabled: 1 }]) {
+      expect(getNightModeEnabled(settings)).toBe(false);
+    }
+  });
+
   it('only enables mono audio for an explicit boolean true', () => {
     expect(getMonoAudioEnabled({ monoAudioEnabled: true })).toBe(true);
     for (const settings of [null, {}, { monoAudioEnabled: false }, { monoAudioEnabled: 'true' }, { monoAudioEnabled: 1 }]) {

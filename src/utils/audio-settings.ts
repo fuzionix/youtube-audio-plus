@@ -12,6 +12,12 @@ export interface AudioSettings {
   deEsserEnabled: boolean;
   peakLimiterEnabled: boolean;
   monoAudioEnabled: boolean;
+  nightModeEnabled: boolean;
+}
+
+export function getNightModeEnabled(settings: unknown): boolean {
+  return !!(settings && typeof settings === 'object' && 'nightModeEnabled' in settings &&
+    settings.nightModeEnabled === true);
 }
 
 export function getMonoAudioEnabled(settings: unknown): boolean {

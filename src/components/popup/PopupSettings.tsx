@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, ChevronDown, KeyboardMusic, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import PopupSlider from '@/components/popup/PopupSlider';
-import { AUDIO_SETTINGS_KEY, BASS_WEIGHTS, DEFAULT_QUALITY_FACTOR, EQ_FREQUENCIES, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor, MAX_QUALITY_FACTOR, MIN_QUALITY_FACTOR, TREBLE_WEIGHTS } from '@/utils/audio-settings';
+import { AUDIO_SETTINGS_KEY, BASS_WEIGHTS, DEFAULT_QUALITY_FACTOR, EQ_FREQUENCIES, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getNightModeEnabled, getPeakLimiterEnabled, getQualityFactor, MAX_QUALITY_FACTOR, MIN_QUALITY_FACTOR, TREBLE_WEIGHTS } from '@/utils/audio-settings';
 import { useTranslation } from '@/utils/i18n';
 
 const hasStorage = () => typeof chrome !== 'undefined' && !!chrome.storage?.sync;
@@ -22,10 +22,12 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
   const deEsserEnabledRef = useRef(false);
   const peakLimiterEnabledRef = useRef(true);
   const monoAudioEnabledRef = useRef(false);
+  const nightModeEnabledRef = useRef(false);
   const pendingQualityFactorRef = useRef(false);
   const pendingDeEsserRef = useRef(false);
   const pendingPeakLimiterRef = useRef(false);
   const pendingMonoAudioRef = useRef(false);
+  const pendingNightModeRef = useRef(false);
   const pendingRef = useRef<number[] | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const hasValues = values !== null;
@@ -66,7 +68,8 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     pendingDeEsserRef.current = false;
     pendingPeakLimiterRef.current = false;
     pendingMonoAudioRef.current = false;
-    const settings = { eqValues: pending, qualityFactor: qualityFactorRef.current, deEsserEnabled: deEsserEnabledRef.current, peakLimiterEnabled: peakLimiterEnabledRef.current, monoAudioEnabled: monoAudioEnabledRef.current };
+    pendingNightModeRef.current = false;
+    const settings = { eqValues: pending, qualityFactor: qualityFactorRef.current, deEsserEnabled: deEsserEnabledRef.current, peakLimiterEnabled: peakLimiterEnabledRef.current, monoAudioEnabled: monoAudioEnabledRef.current, nightModeEnabled: nightModeEnabledRef.current };
     try {
       if (hasStorage()) {
         void chrome.storage.sync.set({ [AUDIO_SETTINGS_KEY]: settings }).catch((cause: unknown) => {
@@ -105,10 +108,13 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
         monoAudioEnabledRef.current = getMonoAudioEnabled(settings);
         setMonoAudioEnabled(monoAudioEnabledRef.current);
       }
+      if (!pendingNightModeRef.current) {
+        nightModeEnabledRef.current = getNightModeEnabled(settings);
+      }
       if (sameValues) {
         return;
       }
-      if (pendingRef.current && (pendingDeEsserRef.current || pendingPeakLimiterRef.current || pendingMonoAudioRef.current)) {
+      if (pendingRef.current && (pendingDeEsserRef.current || pendingPeakLimiterRef.current || pendingMonoAudioRef.current || pendingNightModeRef.current)) {
         pendingRef.current = next;
       } else {
         if (timerRef.current !== undefined) {
@@ -119,6 +125,7 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
         pendingDeEsserRef.current = false;
         pendingPeakLimiterRef.current = false;
         pendingMonoAudioRef.current = false;
+        pendingNightModeRef.current = false;
       }
       pendingQualityFactorRef.current = false;
       valuesRef.current = next;
@@ -225,6 +232,8 @@ export default function PopupSettings({ onBack }: { onBack: () => void }) {
     pendingPeakLimiterRef.current = true;
     monoAudioEnabledRef.current = false;
     pendingMonoAudioRef.current = true;
+    nightModeEnabledRef.current = false;
+    pendingNightModeRef.current = true;
     setQualityFactor(DEFAULT_QUALITY_FACTOR);
     setDeEsserEnabled(false);
     setPeakLimiterEnabled(true);

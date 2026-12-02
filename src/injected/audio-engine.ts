@@ -1,5 +1,6 @@
 import { DEFAULT_QUALITY_FACTOR } from '../utils/audio-settings';
 import { createDeEsser } from './de-esser';
+import { createNightMode } from './night-mode';
 import { createPeakLimiter } from './peak-limiter';
 
 interface MediaSourceState {
@@ -14,6 +15,7 @@ export class AudioEngine {
   private filters: BiquadFilterNode[];
   private preamp: GainNode;
   private deEsser: ReturnType<typeof createDeEsser>;
+  private nightMode: ReturnType<typeof createNightMode>;
   private peakLimiter: ReturnType<typeof createPeakLimiter>;
   private output: GainNode;
   private attachedVideos: Map<HTMLMediaElement, MediaSourceState>;
@@ -50,6 +52,7 @@ export class AudioEngine {
 
     // 3. Create acoustic processing stages
     this.deEsser = createDeEsser(this.context);
+    this.nightMode = createNightMode(this.context);
     this.peakLimiter = createPeakLimiter(this.context);
     this.output = this.context.createGain();
     this.output.channelCount = 1;
@@ -63,7 +66,8 @@ export class AudioEngine {
     }
 
     this.filters[this.filters.length - 1].connect(this.deEsser.input);
-    this.deEsser.output.connect(this.peakLimiter.input);
+    this.deEsser.output.connect(this.nightMode.input);
+    this.nightMode.output.connect(this.peakLimiter.input);
     this.peakLimiter.output.connect(this.output);
     this.output.connect(this.context.destination);
 
@@ -209,6 +213,10 @@ export class AudioEngine {
 
   public setPeakLimiterEnabled(enabled: boolean) {
     this.peakLimiter.setEnabled(enabled);
+  }
+
+  public setNightModeEnabled(enabled: boolean) {
+    this.nightMode.setEnabled(enabled);
   }
 
   public setMonoAudioEnabled(enabled: boolean) {

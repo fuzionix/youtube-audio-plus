@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { RotateCcw, ChevronLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useViewNavigation } from "@/hooks/useViewNavigation";
-import { DEFAULT_QUALITY_FACTOR, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getPeakLimiterEnabled, getQualityFactor } from "@/utils/audio-settings";
+import { DEFAULT_QUALITY_FACTOR, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getNightModeEnabled, getPeakLimiterEnabled, getQualityFactor } from "@/utils/audio-settings";
 import type { AudioSettings } from "@/utils/audio-settings";
 import { useTranslation } from "@/utils/i18n";
 
@@ -22,10 +22,11 @@ const AudioPanel = () => {
   const [deEsserEnabled, setDeEsserEnabled] = useState(false);
   const [peakLimiterEnabled, setPeakLimiterEnabled] = useState(true);
   const [monoAudioEnabled, setMonoAudioEnabled] = useState(false);
+  const [nightModeEnabled, setNightModeEnabled] = useState(false);
   const [isLoaded, setIsLoaded] = useState(!isExtensionEnv);
 
   const persistTimerRef = useRef<number | undefined>(undefined);
-  const latestSettingsRef = useRef<AudioSettings>({ eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled });
+  const latestSettingsRef = useRef<AudioSettings>({ eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled, nightModeEnabled });
   const pendingSettingsRef = useRef<AudioSettings | undefined>(undefined);
 
   const {
@@ -53,14 +54,16 @@ const AudioPanel = () => {
       const nextDeEsserEnabled = getDeEsserEnabled(changes.ytAudioSettings.newValue);
       const nextPeakLimiterEnabled = getPeakLimiterEnabled(changes.ytAudioSettings.newValue);
       const nextMonoAudioEnabled = getMonoAudioEnabled(changes.ytAudioSettings.newValue);
+      const nextNightModeEnabled = getNightModeEnabled(changes.ytAudioSettings.newValue);
       if (values.every((value, index) => value === latestSettingsRef.current.eqValues[index])) {
         if (nextQualityFactor === latestSettingsRef.current.qualityFactor &&
           nextDeEsserEnabled === latestSettingsRef.current.deEsserEnabled &&
           nextPeakLimiterEnabled === latestSettingsRef.current.peakLimiterEnabled &&
-          nextMonoAudioEnabled === latestSettingsRef.current.monoAudioEnabled) {
+          nextMonoAudioEnabled === latestSettingsRef.current.monoAudioEnabled &&
+          nextNightModeEnabled === latestSettingsRef.current.nightModeEnabled) {
           return;
         }
-        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled };
+        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled, nightModeEnabled: nextNightModeEnabled };
         if (pendingSettingsRef.current) {
           pendingSettingsRef.current = latestSettingsRef.current;
         }
@@ -68,6 +71,7 @@ const AudioPanel = () => {
         setDeEsserEnabled(nextDeEsserEnabled);
         setPeakLimiterEnabled(nextPeakLimiterEnabled);
         setMonoAudioEnabled(nextMonoAudioEnabled);
+        setNightModeEnabled(nextNightModeEnabled);
         return;
       }
 
@@ -76,12 +80,13 @@ const AudioPanel = () => {
       }
       persistTimerRef.current = undefined;
       pendingSettingsRef.current = undefined;
-      latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled };
+      latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled, nightModeEnabled: nextNightModeEnabled };
       setEqValues(values);
       setQualityFactor(nextQualityFactor);
       setDeEsserEnabled(nextDeEsserEnabled);
       setPeakLimiterEnabled(nextPeakLimiterEnabled);
       setMonoAudioEnabled(nextMonoAudioEnabled);
+      setNightModeEnabled(nextNightModeEnabled);
     };
 
     chrome.storage.onChanged.addListener(listener);
@@ -97,12 +102,14 @@ const AudioPanel = () => {
         const nextDeEsserEnabled = getDeEsserEnabled(result.ytAudioSettings);
         const nextPeakLimiterEnabled = getPeakLimiterEnabled(result.ytAudioSettings);
         const nextMonoAudioEnabled = getMonoAudioEnabled(result.ytAudioSettings);
-        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled };
+        const nextNightModeEnabled = getNightModeEnabled(result.ytAudioSettings);
+        latestSettingsRef.current = { eqValues: values, qualityFactor: nextQualityFactor, deEsserEnabled: nextDeEsserEnabled, peakLimiterEnabled: nextPeakLimiterEnabled, monoAudioEnabled: nextMonoAudioEnabled, nightModeEnabled: nextNightModeEnabled };
         setEqValues(values);
         setQualityFactor(nextQualityFactor);
         setDeEsserEnabled(nextDeEsserEnabled);
         setPeakLimiterEnabled(nextPeakLimiterEnabled);
         setMonoAudioEnabled(nextMonoAudioEnabled);
+        setNightModeEnabled(nextNightModeEnabled);
       }
       setIsLoaded(true);
     });
@@ -135,11 +142,11 @@ const AudioPanel = () => {
     window.postMessage(
       {
         type: "YT_AUDIO_UPDATE",
-        payload: { eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled },
+        payload: { eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled, nightModeEnabled },
       },
       "*",
     );
-  }, [eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled, isLoaded]);
+  }, [eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled, nightModeEnabled, isLoaded]);
 
   // Flush any pending persist on unmount so the last change isn't lost if the panel closes before the debounce window elapses.
   useEffect(() => {
@@ -163,6 +170,7 @@ const AudioPanel = () => {
     setDeEsserEnabled(settings.deEsserEnabled);
     setPeakLimiterEnabled(settings.peakLimiterEnabled);
     setMonoAudioEnabled(settings.monoAudioEnabled);
+    setNightModeEnabled(settings.nightModeEnabled);
     if (persistTimerRef.current) {
       window.clearTimeout(persistTimerRef.current);
     }
@@ -180,7 +188,7 @@ const AudioPanel = () => {
   };
 
   const handleReset = () => {
-    updateSettings({ eqValues: new Array(10).fill(0), qualityFactor: DEFAULT_QUALITY_FACTOR, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false });
+    updateSettings({ eqValues: new Array(10).fill(0), qualityFactor: DEFAULT_QUALITY_FACTOR, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false });
   };
 
   const handleEqChange = (index: number, val: number) => {
@@ -209,7 +217,9 @@ const AudioPanel = () => {
           peakLimiterEnabled={peakLimiterEnabled}
           onPeakLimiterChange={(enabled) => updateSettings({ ...latestSettingsRef.current, peakLimiterEnabled: enabled })}
           monoAudioEnabled={monoAudioEnabled}
-          onMonoAudioChange={(enabled) => updateSettings({ ...latestSettingsRef.current, monoAudioEnabled: enabled })} />;
+          onMonoAudioChange={(enabled) => updateSettings({ ...latestSettingsRef.current, monoAudioEnabled: enabled })}
+          nightModeEnabled={nightModeEnabled}
+          onNightModeChange={(enabled) => updateSettings({ ...latestSettingsRef.current, nightModeEnabled: enabled })} />;
       case 'visual':
         return <VisualEffectView />;
       default:

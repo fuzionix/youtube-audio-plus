@@ -27,6 +27,58 @@ beforeEach(() => {
 });
 
 describe('in-player audio panel', () => {
+  it('toggles night mode immediately, persists it, and resets it off', async () => {
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { unmount } = render(<AudioPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Acoustic Processing' }));
+    const toggle = await screen.findByRole('switch', { name: 'Night mode' });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription('Reduce the gap between quiet dialogue and loud effects');
+    vi.useFakeTimers();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(postMessage).toHaveBeenLastCalledWith({
+      type: 'YT_AUDIO_UPDATE',
+      payload: expect.objectContaining({ nightModeEnabled: true }),
+    }, '*');
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: expect.objectContaining({ nightModeEnabled: true }),
+    }, expect.any(Function));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    expect(toggle).not.toBeChecked();
+    unmount();
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: expect.objectContaining({ nightModeEnabled: false }),
+    }, expect.any(Function));
+  });
+
+  it('restores night mode and merges synchronized changes into pending EQ edits', async () => {
+    chrome.storage.sync.get = ((_keys: string[], callback: (value: object) => void) => callback({
+      ytAudioSettings: { eqValues: Array(10).fill(0), qualityFactor: 2, nightModeEnabled: true },
+    })) as typeof chrome.storage.sync.get;
+    render(<AudioPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Acoustic Processing' }));
+    const toggle = await screen.findByRole('switch', { name: 'Night mode' });
+    expect(toggle).toBeChecked();
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    act(() => listener({ ytAudioSettings: { newValue: {
+      eqValues: Array(10).fill(0), qualityFactor: 2, nightModeEnabled: false,
+    } } }, 'sync'));
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole('slider', { name: 'Bass' }), { target: { value: '5' } });
+    const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
+    act(() => listener({ ytAudioSettings: { newValue: {
+      eqValues, qualityFactor: 2, nightModeEnabled: true,
+    } } }, 'sync'));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: expect.objectContaining({ eqValues, nightModeEnabled: true }),
+    }, expect.any(Function));
+  });
+
   it('posts changes immediately and persists only the latest settings after the debounce', () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     vi.useFakeTimers();
@@ -34,7 +86,7 @@ describe('in-player audio panel', () => {
     const bass = screen.getByRole('slider', { name: 'Bass' });
     fireEvent.change(bass, { target: { value: '5' } });
     fireEvent.change(bass, { target: { value: '10' } });
-    const settings = { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false };
+    const settings = { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false };
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_UPDATE', payload: settings }, '*');
     act(() => vi.advanceTimersByTime(399));
     expect(set).not.toHaveBeenCalled();
@@ -50,7 +102,7 @@ describe('in-player audio panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     unmount();
     expect(set).toHaveBeenCalledWith({
-      ytAudioSettings: { eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
+      ytAudioSettings: { eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false },
     }, expect.any(Function));
   });
 
@@ -64,11 +116,11 @@ describe('in-player audio panel', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_UPDATE', payload: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, '*');
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, expect.any(Function));
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     expect(toggle).toHaveAttribute('aria-checked', 'false');
@@ -100,7 +152,7 @@ describe('in-player audio panel', () => {
     } } }, 'sync'));
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues, qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues, qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, expect.any(Function));
   });
 
@@ -115,17 +167,17 @@ describe('in-player audio panel', () => {
     fireEvent.click(limiter);
     expect(limiter).toHaveAttribute('aria-checked', 'false');
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_UPDATE', payload: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false, nightModeEnabled: false,
     } }, '*');
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false, nightModeEnabled: false,
     } }, expect.any(Function));
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     expect(limiter).toHaveAttribute('aria-checked', 'true');
     unmount();
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, expect.any(Function));
   });
 
@@ -142,19 +194,19 @@ describe('in-player audio panel', () => {
     expect(limiter).toHaveAttribute('aria-checked', 'false');
     const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
     act(() => addListener.mock.calls[0][0]({ ytAudioSettings: { newValue: {
-      eqValues, qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues, qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } } }, 'sync'));
     expect(limiter).toHaveAttribute('aria-checked', 'true');
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues, qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues, qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, expect.any(Function));
   });
 
   it('restores, toggles, persists, synchronizes, and resets mono audio', async () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     chrome.storage.sync.get = ((_keys: string[], callback: (value: object) => void) => callback({
-      ytAudioSettings: { eqValues: Array(10).fill(0), qualityFactor: 2, monoAudioEnabled: true },
+      ytAudioSettings: { eqValues: Array(10).fill(0), qualityFactor: 2, monoAudioEnabled: true, nightModeEnabled: false },
     })) as typeof chrome.storage.sync.get;
     const { unmount } = render(<AudioPanel />);
     fireEvent.click(screen.getByRole('button', { name: 'Acoustic Processing' }));
@@ -165,22 +217,22 @@ describe('in-player audio panel', () => {
     fireEvent.click(mono);
     expect(mono).toHaveAttribute('aria-checked', 'false');
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_UPDATE', payload: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, '*');
     const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
     act(() => listener({ ytAudioSettings: { newValue: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, monoAudioEnabled: true,
+      eqValues: Array(10).fill(0), qualityFactor: 2, monoAudioEnabled: true, nightModeEnabled: false,
     } } }, 'sync'));
     expect(mono).toHaveAttribute('aria-checked', 'true');
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: true,
+      eqValues: Array(10).fill(0), qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: true, nightModeEnabled: false,
     } }, expect.any(Function));
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     expect(mono).toHaveAttribute('aria-checked', 'false');
     unmount();
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } }, expect.any(Function));
   });
 });

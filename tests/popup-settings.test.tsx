@@ -5,7 +5,7 @@ import PopupSettings from '@/components/popup/PopupSettings';
 
 const get = vi.fn();
 const set = vi.fn();
-const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false };
+const initialSettings = { eqValues: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false };
 
 beforeEach(() => {
   get.mockReset().mockResolvedValue({ ytAudioSettings: initialSettings });
@@ -23,8 +23,34 @@ beforeEach(() => {
 });
 
 describe('popup audio settings', () => {
+  it('preserves synchronized night mode through popup edits and resets it', async () => {
+    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, nightModeEnabled: true } });
+    render(<PopupSettings onBack={vi.fn()} />);
+    const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    vi.useFakeTimers();
+    fireEvent.change(bass, { target: { value: '5' } });
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: expect.objectContaining({ nightModeEnabled: true }),
+    });
+
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, nightModeEnabled: false } } }, 'sync'));
+    fireEvent.change(bass, { target: { value: '6' } });
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({
+      ytAudioSettings: expect.objectContaining({ nightModeEnabled: false }),
+    });
+
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, nightModeEnabled: true } } }, 'sync'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, nightModeEnabled: true } } }, 'sync'));
+    act(() => vi.advanceTimersByTime(400));
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
+  });
+
   it('shows saved acoustic settings in a collapsible section and persists changes', async () => {
-    let stored = { ...initialSettings, eqValues: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true };
+    let stored = { ...initialSettings, eqValues: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true, nightModeEnabled: false };
     get.mockImplementation(() => Promise.resolve({ ytAudioSettings: stored }));
     set.mockImplementation((items: { ytAudioSettings: typeof initialSettings }) => {
       stored = items.ytAudioSettings;
@@ -50,7 +76,7 @@ describe('popup audio settings', () => {
     fireEvent.click(mono);
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2], qualityFactor: 2, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } });
     unmount();
 
@@ -70,17 +96,17 @@ describe('popup audio settings', () => {
     const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole('switch', { name: 'De-Esser' }));
-    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, peakLimiterEnabled: false, monoAudioEnabled: true } } }, 'sync'));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, peakLimiterEnabled: false, monoAudioEnabled: true, nightModeEnabled: false } } }, 'sync'));
     expect(screen.getByRole('switch', { name: 'De-Esser' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Peak Limiter' })).not.toBeChecked();
     expect(screen.getByRole('switch', { name: 'Mono audio' })).toBeChecked();
     const eqValues = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
-    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, eqValues, qualityFactor: 2, peakLimiterEnabled: false, monoAudioEnabled: true } } }, 'sync'));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, eqValues, qualityFactor: 2, peakLimiterEnabled: false, monoAudioEnabled: true, nightModeEnabled: false } } }, 'sync'));
     expect(screen.getByRole('switch', { name: 'De-Esser' })).toBeChecked();
     expect(screen.getByRole('slider', { name: /^Bass\b/ })).toHaveValue('1');
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      ...initialSettings, eqValues, qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true,
+      ...initialSettings, eqValues, qualityFactor: 2, deEsserEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true, nightModeEnabled: false,
     } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
@@ -97,7 +123,7 @@ describe('popup audio settings', () => {
     fireEvent.click(screen.getByText('Acoustic Processing'));
     fireEvent.click(screen.getByRole('switch', { name: 'Mono audio' }));
     unmount();
-    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, monoAudioEnabled: true } });
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, monoAudioEnabled: true, nightModeEnabled: false } });
   });
 
   it('debounces weighted changes and saves a reset', async () => {
@@ -111,7 +137,7 @@ describe('popup audio settings', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(set).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
+      ytAudioSettings: { eqValues: [10, 10, 8, 3, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false },
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
@@ -126,7 +152,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     unmount();
     expect(set).toHaveBeenCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false },
     });
   });
 
@@ -162,7 +188,7 @@ describe('popup audio settings', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
     expect(set).toHaveBeenLastCalledWith({
-      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false },
+      ytAudioSettings: { eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false },
     });
   });
 
@@ -182,7 +208,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false,
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: true, peakLimiterEnabled: true, monoAudioEnabled: false, nightModeEnabled: false,
     } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     act(() => vi.advanceTimersByTime(400));
@@ -197,7 +223,7 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: {
-      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false,
+      eqValues: [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0], qualityFactor: 1, deEsserEnabled: false, peakLimiterEnabled: false, monoAudioEnabled: false, nightModeEnabled: false,
     } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
     act(() => vi.advanceTimersByTime(400));
@@ -235,7 +261,7 @@ describe('popup audio settings', () => {
   });
 
   it('preserves synchronized mono audio during EQ edits and resets it', async () => {
-    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, monoAudioEnabled: true } });
+    get.mockResolvedValue({ ytAudioSettings: { ...initialSettings, monoAudioEnabled: true, nightModeEnabled: false } });
     render(<PopupSettings onBack={vi.fn()} />);
     const bass = await screen.findByRole('slider', { name: /^Bass\b/ });
     const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
@@ -243,10 +269,10 @@ describe('popup audio settings', () => {
     fireEvent.change(bass, { target: { value: '5' } });
     const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
     act(() => vi.advanceTimersByTime(400));
-    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, eqValues, monoAudioEnabled: true } });
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, eqValues, monoAudioEnabled: true, nightModeEnabled: false } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset audio settings' }));
-    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, monoAudioEnabled: true } } }, 'sync'));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, monoAudioEnabled: true, nightModeEnabled: false } } }, 'sync'));
     act(() => vi.advanceTimersByTime(400));
     expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: initialSettings });
   });
@@ -258,8 +284,8 @@ describe('popup audio settings', () => {
     vi.useFakeTimers();
     fireEvent.change(bass, { target: { value: '5' } });
     const eqValues = [5, 5, 4, 1.5, 0, 0, 0, 0, 0, 0];
-    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, eqValues, monoAudioEnabled: true } } }, 'sync'));
+    act(() => listener({ ytAudioSettings: { newValue: { ...initialSettings, eqValues, monoAudioEnabled: true, nightModeEnabled: false } } }, 'sync'));
     act(() => vi.advanceTimersByTime(400));
-    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, eqValues, monoAudioEnabled: true } });
+    expect(set).toHaveBeenLastCalledWith({ ytAudioSettings: { ...initialSettings, eqValues, monoAudioEnabled: true, nightModeEnabled: false } });
   });
 });

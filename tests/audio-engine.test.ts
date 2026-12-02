@@ -55,8 +55,8 @@ describe('audio engine limiter integration', () => {
 
     engine.setPeakLimiterEnabled(false);
     engine.setPeakLimiterEnabled(true);
-    expect(context.gains[9].gain.setTargetAtTime.mock.calls).toEqual([[0, 3, 0.01], [1, 3, 0.01]]);
-    expect(context.gains[10].gain.setTargetAtTime.mock.calls).toEqual([[1, 3, 0.01], [0, 3, 0.01]]);
+    expect(context.gains[13].gain.setTargetAtTime.mock.calls).toEqual([[0, 3, 0.01], [1, 3, 0.01]]);
+    expect(context.gains[14].gain.setTargetAtTime.mock.calls).toEqual([[1, 3, 0.01], [0, 3, 0.01]]);
     expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
     expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
 
@@ -64,6 +64,24 @@ describe('audio engine limiter integration', () => {
     expect(context.source.connect).toHaveBeenLastCalledWith(context.destination);
     engine.setEnabled(true);
     engine.attach(video);
+    expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('places night mode between the de-esser and limiter and switches without reconnecting the source', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const engine = new AudioEngine();
+    const context = FakeAudioContext.latest;
+    const video = document.createElement('video');
+    engine.setEnabled(true);
+    engine.attach(video);
+    const disconnects = context.source.disconnect.mock.calls.length;
+    expect(context.gains[2].connect).toHaveBeenCalledWith(context.gains[6]);
+    expect(context.gains[7].connect).toHaveBeenCalledWith(context.gains[10]);
+    engine.setNightModeEnabled(true);
+    engine.setNightModeEnabled(false);
+    expect(context.gains[8].gain.setTargetAtTime.mock.calls).toEqual([[1, 3, 0.01], [0, 3, 0.01]]);
+    expect(context.gains[9].gain.setTargetAtTime.mock.calls).toEqual([[0, 3, 0.01], [1, 3, 0.01]]);
+    expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
     expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
   });
 
