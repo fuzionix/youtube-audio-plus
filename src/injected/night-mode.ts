@@ -4,10 +4,12 @@ export const NIGHT_MODE_PRESET = {
   ratio: 4,
   attack: 0.01,
   release: 0.25,
+  outputGainDb: -3,
 } as const;
 
 const COMPRESSOR_LOOKAHEAD_SECONDS = 0.006;
 const BYPASS_SMOOTHING_SECONDS = 0.01;
+const NIGHT_MODE_OUTPUT_GAIN = Math.pow(10, NIGHT_MODE_PRESET.outputGainDb / 20);
 
 /** Compresses the full signal and crossfades to a time-aligned bypass. */
 export function createNightMode(context: BaseAudioContext) {
@@ -20,7 +22,7 @@ export function createNightMode(context: BaseAudioContext) {
   compressor.attack.value = NIGHT_MODE_PRESET.attack;
   compressor.release.value = NIGHT_MODE_PRESET.release;
 
-  // Keep the compressor's automatic makeup gain so quieter material becomes more audible.
+  // Retain some automatic makeup gain for dialogue, but trim it to avoid an excessive overall level rise.
   const wet = context.createGain();
   wet.gain.value = 0;
   const dry = context.createGain();
@@ -39,7 +41,7 @@ export function createNightMode(context: BaseAudioContext) {
         return;
       }
       enabled = next;
-      wet.gain.setTargetAtTime(next ? 1 : 0, context.currentTime, BYPASS_SMOOTHING_SECONDS);
+      wet.gain.setTargetAtTime(next ? NIGHT_MODE_OUTPUT_GAIN : 0, context.currentTime, BYPASS_SMOOTHING_SECONDS);
       dry.gain.setTargetAtTime(next ? 0 : 1, context.currentTime, BYPASS_SMOOTHING_SECONDS);
     },
   };

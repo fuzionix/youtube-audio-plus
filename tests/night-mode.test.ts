@@ -46,7 +46,8 @@ describe('night mode', () => {
     nightMode.setEnabled(true);
     nightMode.setEnabled(true);
     nightMode.setEnabled(false);
-    expect(wet.gain.setTargetAtTime.mock.calls).toEqual([[1, 3, 0.01], [0, 3, 0.01]]);
+    const outputGain = Math.pow(10, NIGHT_MODE_PRESET.outputGainDb / 20);
+    expect(wet.gain.setTargetAtTime.mock.calls).toEqual([[outputGain, 3, 0.01], [0, 3, 0.01]]);
     expect(dry.gain.setTargetAtTime.mock.calls).toEqual([[0, 3, 0.01], [1, 3, 0.01]]);
   });
 });

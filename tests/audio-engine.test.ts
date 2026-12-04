@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AudioEngine } from '@/injected/audio-engine';
+import { NIGHT_MODE_PRESET } from '@/injected/night-mode';
 
 class FakeNode {
   connect = vi.fn((destination: FakeNode) => destination);
@@ -79,7 +80,8 @@ describe('audio engine limiter integration', () => {
     expect(context.gains[7].connect).toHaveBeenCalledWith(context.gains[10]);
     engine.setNightModeEnabled(true);
     engine.setNightModeEnabled(false);
-    expect(context.gains[8].gain.setTargetAtTime.mock.calls).toEqual([[1, 3, 0.01], [0, 3, 0.01]]);
+    const nightModeOutputGain = Math.pow(10, NIGHT_MODE_PRESET.outputGainDb / 20);
+    expect(context.gains[8].gain.setTargetAtTime.mock.calls).toEqual([[nightModeOutputGain, 3, 0.01], [0, 3, 0.01]]);
     expect(context.gains[9].gain.setTargetAtTime.mock.calls).toEqual([[0, 3, 0.01], [1, 3, 0.01]]);
     expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
     expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
