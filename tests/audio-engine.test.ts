@@ -22,6 +22,7 @@ class FakeAudioContext {
   destination = new FakeNode();
   gains: FakeGain[] = [];
   source = new FakeNode();
+  audioWorklet = { addModule: vi.fn().mockResolvedValue(undefined) };
   createMediaElementSource = vi.fn(() => this.source);
   addEventListener = vi.fn();
   createGain = () => {
@@ -39,6 +40,16 @@ class FakeAudioContext {
 
   constructor() {
     FakeAudioContext.latest = this;
+  }
+}
+
+class FakeWorklet extends FakeNode {
+  static latest: FakeWorklet;
+  port = { onmessage: null as ((event: MessageEvent) => void) | null, postMessage: vi.fn(), close: vi.fn() };
+  onprocessorerror: (() => void) | null = null;
+  constructor() {
+    super();
+    FakeWorklet.latest = this;
   }
 }
 
@@ -112,5 +123,85 @@ describe('audio engine limiter integration', () => {
     expect(output.channelCountMode).toBe('max');
     expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
     expect(context.createMediaElementSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('taps and disconnects the meter without disturbing playback, and latches clipping until reset', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.stubGlobal('AudioWorkletNode', FakeWorklet);
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const engine = new AudioEngine();
+    const context = FakeAudioContext.latest;
+    engine.setEnabled(true);
+    const video = document.createElement('video');
+    engine.attach(video);
+    const disconnects = context.source.disconnect.mock.calls.length;
+    await engine.startMeter('meter.js');
+    const meter = FakeWorklet.latest;
+    const output = context.gains[context.gains.length - 1];
+    expect(output.connect).toHaveBeenCalledWith(meter);
+    expect(meter.connect).toHaveBeenCalledWith(context.destination);
+    expect(context.audioWorklet.addModule).toHaveBeenCalledWith('meter.js');
+    const send = (peak: number) => meter.port.onmessage?.({
+      data: { left: { rms: 0, peak }, right: { rms: 0, peak: 0 } },
+    } as MessageEvent);
+    send(0.999);
+    expect(postMessage).toHaveBeenLastCalledWith({
+      type: 'YT_AUDIO_METER_LEVELS',
+      payload: expect.objectContaining({ left: { rms: 0, peak: 0.999, clipped: false } }),
+    }, '*');
+    send(1);
+    send(0);
+    expect(postMessage).toHaveBeenLastCalledWith({
+      type: 'YT_AUDIO_METER_LEVELS',
+      payload: expect.objectContaining({ left: { rms: 0, peak: 0, clipped: true } }),
+    }, '*');
+    engine.stopMeter();
+    expect(output.disconnect).toHaveBeenCalledWith(meter);
+    expect(meter.disconnect).toHaveBeenCalled();
+    expect(meter.port.postMessage).toHaveBeenCalledWith({ type: 'stop' });
+    expect(meter.port.close).toHaveBeenCalled();
+    expect(context.source.disconnect).toHaveBeenCalledTimes(disconnects);
+
+    await engine.startMeter('meter.js');
+    const restartedMeter = FakeWorklet.latest;
+    const sendAfterRestart = () => restartedMeter.port.onmessage?.({
+      data: { left: { rms: 0, peak: 0 }, right: { rms: 0, peak: 0 } },
+    } as MessageEvent);
+    sendAfterRestart();
+    expect(postMessage).toHaveBeenLastCalledWith({
+      type: 'YT_AUDIO_METER_LEVELS',
+      payload: expect.objectContaining({ left: { rms: 0, peak: 0, clipped: true } }),
+    }, '*');
+    engine.stopMeter();
+    expect(context.audioWorklet.addModule).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not connect a meter if it is stopped while the worklet loads', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.stubGlobal('AudioWorkletNode', FakeWorklet);
+    const engine = new AudioEngine();
+    const context = FakeAudioContext.latest;
+    let finishLoading: () => void = () => {};
+    context.audioWorklet.addModule.mockReturnValue(new Promise<void>((resolve) => { finishLoading = resolve; }));
+    engine.setEnabled(true);
+    const start = engine.startMeter('meter.js');
+    engine.stopMeter();
+    finishLoading();
+    await start;
+    expect(context.gains[context.gains.length - 1].connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('disconnects and reports a processor failure', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.stubGlobal('AudioWorkletNode', FakeWorklet);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const engine = new AudioEngine();
+    engine.setEnabled(true);
+    await engine.startMeter('meter.js');
+    const meter = FakeWorklet.latest;
+    meter.onprocessorerror?.();
+    expect(meter.disconnect).toHaveBeenCalled();
+    expect(postMessage).toHaveBeenCalledWith({ type: 'YT_AUDIO_METER_ERROR' }, '*');
   });
 });

@@ -29,7 +29,7 @@ const InspectorView = () => {
   const ActiveTabContent = activeTab.component;
 
   return (
-    <section aria-label={t('inspector')} className="p-2.5">
+    <section aria-label={t('audioOverview')} className="p-4">
       <div
         role="tablist"
         aria-label={t('inspector')}

@@ -2,6 +2,7 @@ import { DEFAULT_QUALITY_FACTOR } from '../utils/audio-settings';
 import { createDeEsser } from './de-esser';
 import { createNightMode } from './night-mode';
 import { createPeakLimiter } from './peak-limiter';
+import type { StereoMeterLevels } from '../utils/stereo-meter';
 
 interface MediaSourceState {
   node: MediaElementAudioSourceNode;
@@ -24,6 +25,10 @@ export class AudioEngine {
   private boundHandleMediaEvent: (event: Event) => void;
   private cleanupTimer: number | undefined;
   private enabled = false;
+  private meterNode: AudioWorkletNode | undefined;
+  private meterModule: Promise<void> | undefined;
+  private meterGeneration = 0;
+  private meterClipped = { left: false, right: false };
 
   private readonly frequencies = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
   private readonly detachGraceMs = 1000;
@@ -229,6 +234,9 @@ export class AudioEngine {
       return;
     }
     this.enabled = enabled;
+    if (!enabled) {
+      this.stopMeter();
+    }
 
     // Keep each media source alive: recreating it would break playback.
     for (const source of this.attachedVideos.values()) {
@@ -240,5 +248,81 @@ export class AudioEngine {
 
   public setPreampGain(value: number) {
     this.preamp.gain.value = value;
+  }
+
+  /** Taps the processed output without altering the playback signal. */
+  public async startMeter(moduleUrl: string) {
+    if (!this.enabled || this.meterNode) {
+      return;
+    }
+    const generation = ++this.meterGeneration;
+    let node: AudioWorkletNode | undefined;
+    let connected = false;
+    try {
+      if (!this.meterModule) {
+        const loading = this.context.audioWorklet.addModule(moduleUrl);
+        this.meterModule = loading;
+        void loading.catch(() => {
+          if (this.meterModule === loading) {
+            this.meterModule = undefined;
+          }
+        });
+      }
+      await this.meterModule;
+      if (generation !== this.meterGeneration || !this.enabled) {
+        return;
+      }
+
+      node = new AudioWorkletNode(this.context, 'yt-audio-stereo-meter', {
+        channelCount: 2,
+        channelCountMode: 'explicit',
+        channelInterpretation: 'speakers',
+        outputChannelCount: [2],
+      });
+      node.port.onmessage = (event: MessageEvent<{ left: { rms: number; peak: number }; right: { rms: number; peak: number } }>) => {
+        const { left, right } = event.data;
+        this.meterClipped.left ||= left.peak >= 1;
+        this.meterClipped.right ||= right.peak >= 1;
+        const levels: StereoMeterLevels = {
+          left: { ...left, clipped: this.meterClipped.left },
+          right: { ...right, clipped: this.meterClipped.right },
+        };
+        window.postMessage({ type: 'YT_AUDIO_METER_LEVELS', payload: levels }, '*');
+      };
+      node.onprocessorerror = () => {
+        console.error('[YouTube Audio Plus] Stereo meter processor failed');
+        this.stopMeter();
+        window.postMessage({ type: 'YT_AUDIO_METER_ERROR' }, '*');
+      };
+      this.output.connect(node);
+      connected = true;
+      // The worklet outputs silence; connecting it keeps its analysis branch running.
+      node.connect(this.context.destination);
+      this.meterNode = node;
+    } catch (error) {
+      if (node) {
+        if (connected) {
+          this.output.disconnect(node);
+        }
+        node.disconnect();
+        node.port.close();
+      }
+      if (generation === this.meterGeneration) {
+        console.error('[YouTube Audio Plus] Failed to start stereo meter:', error);
+        window.postMessage({ type: 'YT_AUDIO_METER_ERROR' }, '*');
+      }
+    }
+  }
+
+  public stopMeter() {
+    this.meterGeneration++;
+    if (this.meterNode) {
+      this.output.disconnect(this.meterNode);
+      this.meterNode.disconnect();
+      this.meterNode.port.onmessage = null;
+      this.meterNode.port.postMessage({ type: 'stop' });
+      this.meterNode.port.close();
+      this.meterNode = undefined;
+    }
   }
 }

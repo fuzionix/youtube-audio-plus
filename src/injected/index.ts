@@ -35,6 +35,14 @@ window.addEventListener('message', (event) => {
     engine.setPeakLimiterEnabled(getPeakLimiterEnabled(event.data.payload));
     engine.setMonoAudioEnabled(getMonoAudioEnabled(event.data.payload));
   }
+
+  if (event.data?.type === 'YT_AUDIO_METER_CONFIG') {
+    if (event.data.payload?.enabled === true && typeof event.data.payload.moduleUrl === 'string') {
+      void engine.startMeter(event.data.payload.moduleUrl);
+    } else if (event.data.payload?.enabled === false) {
+      engine.stopMeter();
+    }
+  }
 });
 
 // 2. Observer to attach to existing and new videos

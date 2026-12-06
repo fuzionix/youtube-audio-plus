@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import injectedScriptPath from '@/injected/index.ts?script&module';
+import meterWorkletPath from '@/injected/stereo-meter-worklet.ts?script&module';
 import styles from '@/index.css?inline';
 import AudioControl from '@/components/AudioControl.tsx';
 import AudioPanelOverlay from '@/components/AudioPanelOverlay.tsx';
@@ -16,7 +17,15 @@ console.log('[YouTube Audio Plus] Content script loaded');
 let extensionEnabled = false;
 let settingsRevision = 0;
 let locale: Locale = 'en';
+let meterRequested = false;
 const mountedRoots = new Map<string, { root: Root; host: Element; component: React.ReactNode }>();
+
+const sendMeterConfig = (enabled: boolean) => {
+  window.postMessage({
+    type: 'YT_AUDIO_METER_CONFIG',
+    payload: { enabled, moduleUrl: chrome.runtime.getURL(meterWorkletPath) },
+  }, '*');
+};
 
 const renderRoot = (root: Root, component: React.ReactNode) => {
   root.render(
@@ -52,6 +61,9 @@ const syncSettingsToInjectedScript = async () => {
       type: 'YT_AUDIO_ENABLED',
       payload: { enabled: extensionEnabled },
     }, '*');
+    if (extensionEnabled && meterRequested) {
+      sendMeterConfig(true);
+    }
     ensureMounted();
 
     const settings = result.ytAudioSettings;
@@ -71,6 +83,10 @@ window.addEventListener('message', (event) => {
   }
   if (event.data?.type === 'YT_AUDIO_PLUS_READY') {
     syncSettingsToInjectedScript();
+  }
+  if (event.data?.type === 'YT_AUDIO_METER_REQUEST' && typeof event.data.payload?.enabled === 'boolean') {
+    meterRequested = event.data.payload.enabled;
+    sendMeterConfig(meterRequested);
   }
 });
 
