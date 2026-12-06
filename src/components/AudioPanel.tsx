@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { RotateCcw, ChevronLeft } from "lucide-react";
+import { RotateCcw, ChevronLeft, ScanSearch } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useViewNavigation } from "@/hooks/useViewNavigation";
 import { DEFAULT_QUALITY_FACTOR, getDeEsserEnabled, getEqValues, getMonoAudioEnabled, getNightModeEnabled, getPeakLimiterEnabled, getQualityFactor } from "@/utils/audio-settings";
@@ -10,6 +10,7 @@ import BasicView from "./views/BasicView";
 import EqualizerView from "./views/EqualizerView";
 import AcousticProcessingView from "./views/AcousticProcessingView";
 import VisualEffectView from "./views/VisualEffectView";
+import InspectorView from "./views/InspectorView";
 
 // Debounce window for persisting to chrome.storage.sync.
 const STORAGE_PERSIST_DELAY_MS = 400;
@@ -208,20 +209,29 @@ const AudioPanel = () => {
       case 'basic':
         return <BasicView {...commonProps} />;
       case 'equalizer':
-        return <EqualizerView eqValues={eqValues} onEqChange={handleEqChange}
+        return <EqualizerView 
+          eqValues={eqValues} 
+          onEqChange={handleEqChange}
           qualityFactor={qualityFactor}
-          onQualityFactorChange={(value) => updateSettings({ ...latestSettingsRef.current, qualityFactor: value })} />;
+          onQualityFactorChange={(value) => updateSettings({ ...latestSettingsRef.current, qualityFactor: value })} 
+        />;
       case 'acoustic':
-        return <AcousticProcessingView deEsserEnabled={deEsserEnabled}
+        return <AcousticProcessingView 
+          deEsserEnabled={deEsserEnabled}
           onDeEsserChange={(enabled) => updateSettings({ ...latestSettingsRef.current, deEsserEnabled: enabled })}
           peakLimiterEnabled={peakLimiterEnabled}
           onPeakLimiterChange={(enabled) => updateSettings({ ...latestSettingsRef.current, peakLimiterEnabled: enabled })}
           monoAudioEnabled={monoAudioEnabled}
           onMonoAudioChange={(enabled) => updateSettings({ ...latestSettingsRef.current, monoAudioEnabled: enabled })}
           nightModeEnabled={nightModeEnabled}
-          onNightModeChange={(enabled) => updateSettings({ ...latestSettingsRef.current, nightModeEnabled: enabled })} />;
+          onNightModeChange={(enabled) => updateSettings({ ...latestSettingsRef.current, nightModeEnabled: enabled })} 
+        />;
       case 'visual':
         return <VisualEffectView />;
+      case 'inspector':
+        return (
+          <InspectorView />
+        );
       default:
         return <BasicView {...commonProps} />;
     }
@@ -241,19 +251,31 @@ const AudioPanel = () => {
               onClick={goBack}
               className="font-medium bg-transparent -ml-1 mb-[1px] border-none outline-none p-0 cursor-pointer text-yt-textSecondary hover:text-yt-text transition-colors"
               aria-label={t('back')}
-              aria-route={t(currentConfig.title)}
+              title={t(currentConfig.title)}
             >
               <ChevronLeft size={16} strokeWidth={2} className="inline-block" />
             </button>
           )}
         </div>
-        <button
-          onClick={handleReset}
-          className="font-medium bg-transparent -mr-1 mb-[1px] border-none outline-none p-0 cursor-pointer text-yt-textSecondary hover:text-yt-text transition-colors"
-          aria-label={t('resetAudioSettings')}
-        >
-          <RotateCcw size={16} strokeWidth={2} className="inline-block" />
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => currentView !== 'inspector' && navigateTo('inspector')}
+            className="font-medium bg-transparent border-none outline-none p-0 cursor-pointer text-yt-textSecondary hover:text-yt-text transition-colors"
+            aria-label={t('openInspector')}
+            aria-pressed={currentView === 'inspector'}
+          >
+            <ScanSearch size={16} strokeWidth={2} className="inline-block" />
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="font-medium bg-transparent -mr-1 mb-[1px] border-none outline-none p-0 cursor-pointer text-yt-textSecondary hover:text-yt-text transition-colors"
+            aria-label={t('resetAudioSettings')}
+          >
+            <RotateCcw size={16} strokeWidth={2} className="inline-block" />
+          </button>
+        </div>
       </div>
 
       {/* Separator Line */}

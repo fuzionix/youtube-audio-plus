@@ -4,6 +4,8 @@ import type { Locale } from './locale';
 const english = {
   audioSettings: 'Audio settings',
   resetAudioSettings: 'Reset audio settings',
+  openInspector: 'Open audio inspector',
+  inspector: 'Inspector',
   back: 'Back',
   bass: 'Bass',
   bassDescription: 'Boost deep sounds',
@@ -48,6 +50,11 @@ const english = {
   loadingSettings: 'Loading settings...',
   saveSettingsError: 'Could not save audio settings. Please try again.',
   loadSettingsError: 'Could not load audio settings. Close and reopen settings to retry.',
+  meters: 'Meters',
+  spectral: 'Spectral',
+  topology: 'Topology',
+  diagnostics: 'Diagnostics',
+  inspectorContentPending: 'This tool is ready for a future implementation.',
 } as const;
 
 export type MessageKey = keyof typeof english;
@@ -57,6 +64,8 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
   'zh-Hant': {
     audioSettings: '音訊設定',
     resetAudioSettings: '重設音訊設定',
+    openInspector: '開啟音訊檢視器',
+    inspector: '檢視器',
     back: '返回',
     bass: '低音',
     bassDescription: '增強低沉音效',
@@ -101,6 +110,11 @@ const messages: Record<Locale, Record<MessageKey, string>> = {
     loadingSettings: '正在載入設定...',
     saveSettingsError: '無法儲存音訊設定，請再試一次。',
     loadSettingsError: '無法載入音訊設定，請關閉並重新開啟設定以重試。',
+    meters: '儀表',
+    spectral: '頻譜',
+    topology: '拓撲',
+    diagnostics: '診斷',
+    inspectorContentPending: '此工具已準備好供日後實作。',
   },
 };
 

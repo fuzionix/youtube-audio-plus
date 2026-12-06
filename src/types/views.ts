@@ -1,4 +1,4 @@
-export type ViewType = 'basic' | 'equalizer' | 'acoustic' | 'visual';
+export type ViewType = 'basic' | 'equalizer' | 'acoustic' | 'visual' | 'inspector';
 
 export interface ViewConfig {
   id: ViewType;

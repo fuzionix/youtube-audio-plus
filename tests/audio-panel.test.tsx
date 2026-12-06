@@ -27,6 +27,25 @@ beforeEach(() => {
 });
 
 describe('in-player audio panel', () => {
+  it('opens the inspector on demand and keeps the mini HUD while switching tabs', () => {
+    render(<AudioPanel />);
+
+    expect(screen.queryByRole('tablist', { name: 'Inspector' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open audio inspector' }));
+
+    expect(screen.getByRole('region', { name: 'Audio overview' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Meters' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Spectral' }));
+    expect(screen.getByRole('tab', { name: 'Spectral' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('region', { name: 'Audio overview' })).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'yt-audio-inspector-spectral-tab');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('tablist', { name: 'Inspector' })).not.toBeInTheDocument();
+  });
+
   it('toggles night mode immediately, persists it, and resets it off', async () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const { unmount } = render(<AudioPanel />);

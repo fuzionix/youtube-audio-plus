@@ -3,7 +3,8 @@ import { type ViewType, type ViewConfig } from '@/types/views';
 import { 
   SlidersHorizontal, 
   KeyboardMusic, 
-  Sparkles 
+  Sparkles,
+  ScanSearch
 } from 'lucide-react';
 
 const VIEW_CONFIGS: Record<ViewType, ViewConfig> = {
@@ -28,6 +29,12 @@ const VIEW_CONFIGS: Record<ViewType, ViewConfig> = {
     id: 'visual',
     title: 'visualEffects',
     icon: Sparkles,
+    showBackButton: true,
+  },
+  inspector: {
+    id: 'inspector',
+    title: 'inspector',
+    icon: ScanSearch,
     showBackButton: true,
   },
 };
