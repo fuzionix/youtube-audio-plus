@@ -4,9 +4,18 @@ export interface MeterChannel {
   clipped: boolean;
 }
 
+export interface LoudnessLevels {
+  momentary: number;
+  shortTerm: number;
+  integrated: number;
+  targetDelta: number;
+  range: number;
+}
+
 export interface StereoMeterLevels {
   left: MeterChannel;
   right: MeterChannel;
+  loudness?: LoudnessLevels;
 }
 
 export const METER_MIN_DB = -60;

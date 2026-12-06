@@ -7,7 +7,7 @@ import SpectralTab from './inspector/SpectralTab';
 import TopologyTab from './inspector/TopologyTab';
 import DiagnosticsTab from './inspector/DiagnosticsTab';
 
-type InspectorTabId = 'meters' | 'spectral' | 'topology' | 'diagnostics';
+type InspectorTabId = 'spectral' | 'meters' | 'topology' | 'diagnostics';
 
 interface InspectorTab {
   id: InspectorTabId;
@@ -16,15 +16,15 @@ interface InspectorTab {
 }
 
 const INSPECTOR_TABS: InspectorTab[] = [
-  { id: 'meters', label: 'meters', component: MetersTab },
   { id: 'spectral', label: 'spectral', component: SpectralTab },
+  { id: 'meters', label: 'meters', component: MetersTab },
   { id: 'topology', label: 'topology', component: TopologyTab },
   { id: 'diagnostics', label: 'diagnostics', component: DiagnosticsTab },
 ];
 
 const InspectorView = () => {
   const t = useTranslation();
-  const [activeTabId, setActiveTabId] = useState<InspectorTabId>('meters');
+  const [activeTabId, setActiveTabId] = useState<InspectorTabId>('spectral');
   const activeTab = INSPECTOR_TABS.find((tab) => tab.id === activeTabId) ?? INSPECTOR_TABS[0];
   const ActiveTabContent = activeTab.component;
 

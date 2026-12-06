@@ -279,13 +279,18 @@ export class AudioEngine {
         channelInterpretation: 'speakers',
         outputChannelCount: [2],
       });
-      node.port.onmessage = (event: MessageEvent<{ left: { rms: number; peak: number }; right: { rms: number; peak: number } }>) => {
-        const { left, right } = event.data;
+      node.port.onmessage = (event: MessageEvent<{
+        left: { rms: number; peak: number };
+        right: { rms: number; peak: number };
+        loudness: StereoMeterLevels['loudness'];
+      }>) => {
+        const { left, right, loudness } = event.data;
         this.meterClipped.left ||= left.peak >= 1;
         this.meterClipped.right ||= right.peak >= 1;
         const levels: StereoMeterLevels = {
           left: { ...left, clipped: this.meterClipped.left },
           right: { ...right, clipped: this.meterClipped.right },
+          loudness,
         };
         window.postMessage({ type: 'YT_AUDIO_METER_LEVELS', payload: levels }, '*');
       };

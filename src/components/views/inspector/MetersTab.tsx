@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/utils/i18n';
 import { METER_MAX_DB, METER_MIN_DB, meterDb, meterPosition } from '@/utils/stereo-meter';
 import type { MeterChannel, StereoMeterLevels } from '@/utils/stereo-meter';
+import LoudnessMeter from './LoudnessMeter';
 
 const HOLD_MS = 3000;
 const SILENCE: StereoMeterLevels = {
@@ -99,24 +100,27 @@ const MetersTab = () => {
   );
 
   return (
-    <section aria-label={t('stereoLevel')} className="w-full pt-4">
-      <div className="flex items-center justify-between">
-        <span className="text-[14px] font-medium text-yt-text">{t('stereoLevel')}</span>
-      </div>
-      <p className="mb-6 mt-1 text-xs text-yt-textSecondary">{t('meterDescription')}</p>
-      {error && <p role="alert" className="text-xs text-yt-red">{t('meterError')}</p>}
-      <div className="flex flex-col gap-3">
-        <div aria-hidden="true" className="relative mx-6 h-3 text-[10px] leading-[7px] text-yt-textDisabled">
-          {[-60, -24, -12, 0].map((db) => (
-            <span key={db} className="absolute bottom-0 -translate-x-1/2" style={{ left: `${(db - METER_MIN_DB) / (METER_MAX_DB - METER_MIN_DB) * 100}%` }}>
-              {db > 0 ? `+${db}` : db}
-            </span>
-          ))}
+    <div className="w-full">
+      <section aria-label={t('stereoLevel')} className="w-full pt-4">
+        <div className="flex items-center justify-between">
+          <span className="text-[14px] font-medium text-yt-text">{t('stereoLevel')}</span>
         </div>
-        {renderChannel('L', left)}
-        {renderChannel('R', right)}
-      </div>
-    </section>
+        <p className="mb-6 mt-1 text-xs text-yt-textSecondary">{t('meterDescription')}</p>
+        {error && <p role="alert" className="text-xs text-yt-red">{t('meterError')}</p>}
+        <div className="flex flex-col gap-3">
+          <div aria-hidden="true" className="relative mx-6 h-3 text-[10px] leading-[7px] text-yt-textDisabled">
+            {[-60, -24, -12, 0].map((db) => (
+              <span key={db} className="absolute bottom-0 -translate-x-1/2" style={{ left: `${(db - METER_MIN_DB) / (METER_MAX_DB - METER_MIN_DB) * 100}%` }}>
+                {db > 0 ? `+${db}` : db}
+              </span>
+            ))}
+          </div>
+          {renderChannel('L', left)}
+          {renderChannel('R', right)}
+        </div>
+      </section>
+      <LoudnessMeter />
+    </div>
   );
 };
 

@@ -60,4 +60,33 @@ describe('stereo meter', () => {
     })));
     expect(screen.getByRole('alert')).toHaveTextContent('Stereo meter unavailable');
   });
+
+  it('shows LUFS readings in a two-column text grid', () => {
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    render(<MetersTab />);
+    act(() => window.dispatchEvent(new MessageEvent('message', {
+      source: window,
+      data: {
+        type: 'YT_AUDIO_METER_LEVELS',
+        payload: {
+          left: { rms: 0.1, peak: 0.2, clipped: false },
+          right: { rms: 0.1, peak: 0.2, clipped: false },
+          loudness: {
+            momentary: -12.3,
+            shortTerm: -13.1,
+            integrated: -14.7,
+            targetDelta: -0.7,
+            range: 5.6,
+          },
+        },
+      },
+    })));
+
+    expect(screen.getByRole('region', { name: 'LUFS loudness meter' })).toBeInTheDocument();
+    expect(screen.getByTestId('loudness-grid')).toHaveClass('grid-cols-2');
+    expect(screen.getByText('Momentary (M)')).toBeInTheDocument();
+    expect(screen.getByText('-12.3')).toBeInTheDocument();
+    expect(screen.getByText('-0.7')).toBeInTheDocument();
+    expect(screen.getByText('5.6')).toBeInTheDocument();
+  });
 });
