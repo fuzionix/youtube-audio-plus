@@ -34,9 +34,11 @@ describe('in-player audio panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open audio inspector' }));
 
     expect(screen.getByRole('region', { name: 'Audio overview' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Meters' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Spectral' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByRole('tab')).toHaveLength(4);
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Meters' }));
+    expect(screen.getByRole('tab', { name: 'Meters' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: 'Spectral' }));
     expect(screen.getByRole('tab', { name: 'Spectral' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('region', { name: 'Audio overview' })).toBeInTheDocument();

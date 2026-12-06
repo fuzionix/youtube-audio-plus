@@ -3,6 +3,9 @@ import { createDeEsser } from './de-esser';
 import { createNightMode } from './night-mode';
 import { createPeakLimiter } from './peak-limiter';
 import type { StereoMeterLevels } from '../utils/stereo-meter';
+import { SPECTRUM_FFT_SIZE, spectrumLevels } from '../utils/spectrum';
+
+const SPECTRUM_INTERVAL_MS = 50;
 
 interface MediaSourceState {
   node: MediaElementAudioSourceNode;
@@ -29,6 +32,8 @@ export class AudioEngine {
   private meterModule: Promise<void> | undefined;
   private meterGeneration = 0;
   private meterClipped = { left: false, right: false };
+  private spectrumSplitter: ChannelSplitterNode | undefined;
+  private spectrumTimer: number | undefined;
 
   private readonly frequencies = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
   private readonly detachGraceMs = 1000;
@@ -236,6 +241,7 @@ export class AudioEngine {
     this.enabled = enabled;
     if (!enabled) {
       this.stopMeter();
+      this.stopSpectrum();
     }
 
     // Keep each media source alive: recreating it would break playback.
@@ -248,6 +254,67 @@ export class AudioEngine {
 
   public setPreampGain(value: number) {
     this.preamp.gain.value = value;
+  }
+
+  /** Taps each processed output channel without adding it to playback. */
+  public startSpectrum() {
+    if (!this.enabled || this.spectrumSplitter) {
+      return;
+    }
+
+    let splitter: ChannelSplitterNode | undefined;
+    let connected = false;
+    try {
+      splitter = this.context.createChannelSplitter(2);
+      const left = this.context.createAnalyser();
+      const right = this.context.createAnalyser();
+      for (const analyser of [left, right]) {
+        analyser.fftSize = SPECTRUM_FFT_SIZE;
+        analyser.smoothingTimeConstant = 0.3;
+      }
+      splitter.connect(left, 0);
+      splitter.connect(right, 1);
+      this.output.connect(splitter);
+      connected = true;
+      const leftBins = new Float32Array(left.frequencyBinCount);
+      const rightBins = new Float32Array(right.frequencyBinCount);
+      this.spectrumSplitter = splitter;
+      this.spectrumTimer = window.setInterval(() => {
+        if (this.context.state === 'running') {
+          left.getFloatFrequencyData(leftBins);
+          right.getFloatFrequencyData(rightBins);
+        } else {
+          leftBins.fill(-Infinity);
+          rightBins.fill(-Infinity);
+        }
+        window.postMessage({
+          type: 'YT_AUDIO_SPECTRUM_LEVELS',
+          payload: spectrumLevels(leftBins, rightBins, this.context.sampleRate),
+        }, '*');
+      }, SPECTRUM_INTERVAL_MS);
+    } catch (error) {
+      if (splitter) {
+        if (connected) {
+          this.output.disconnect(splitter);
+        }
+        splitter.disconnect();
+      }
+      this.spectrumSplitter = undefined;
+      console.error('[YouTube Audio Plus] Failed to start spectrum analyzer:', error);
+      window.postMessage({ type: 'YT_AUDIO_SPECTRUM_ERROR' }, '*');
+    }
+  }
+
+  public stopSpectrum() {
+    if (this.spectrumTimer !== undefined) {
+      window.clearInterval(this.spectrumTimer);
+      this.spectrumTimer = undefined;
+    }
+    if (this.spectrumSplitter) {
+      this.output.disconnect(this.spectrumSplitter);
+      this.spectrumSplitter.disconnect();
+      this.spectrumSplitter = undefined;
+    }
   }
 
   /** Taps the processed output without altering the playback signal. */

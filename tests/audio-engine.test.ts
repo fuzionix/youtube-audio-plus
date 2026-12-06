@@ -14,6 +14,13 @@ class FakeGain extends FakeNode {
   channelInterpretation = 'speakers';
 }
 
+class FakeAnalyser extends FakeNode {
+  fftSize = 2048;
+  smoothingTimeConstant = 0;
+  get frequencyBinCount() { return this.fftSize / 2; }
+  getFloatFrequencyData = vi.fn((bins: Float32Array) => bins.fill(-Infinity));
+}
+
 class FakeAudioContext {
   static latest: FakeAudioContext;
   sampleRate = 48000;
@@ -23,6 +30,8 @@ class FakeAudioContext {
   gains: FakeGain[] = [];
   source = new FakeNode();
   audioWorklet = { addModule: vi.fn().mockResolvedValue(undefined) };
+  splitters: FakeNode[] = [];
+  analysers: FakeAnalyser[] = [];
   createMediaElementSource = vi.fn(() => this.source);
   addEventListener = vi.fn();
   createGain = () => {
@@ -37,6 +46,16 @@ class FakeAudioContext {
     threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 },
   });
   createDelay = () => Object.assign(new FakeNode(), { delayTime: { value: 0 } });
+  createChannelSplitter = () => {
+    const splitter = new FakeNode();
+    this.splitters.push(splitter);
+    return splitter;
+  };
+  createAnalyser = () => {
+    const analyser = new FakeAnalyser();
+    this.analysers.push(analyser);
+    return analyser;
+  };
 
   constructor() {
     FakeAudioContext.latest = this;
@@ -203,5 +222,50 @@ describe('audio engine limiter integration', () => {
     meter.onprocessorerror?.();
     expect(meter.disconnect).toHaveBeenCalled();
     expect(postMessage).toHaveBeenCalledWith({ type: 'YT_AUDIO_METER_ERROR' }, '*');
+  });
+
+  it('samples both processed channels and disconnects the analyzer without affecting playback', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const engine = new AudioEngine();
+    const context = FakeAudioContext.latest;
+    engine.setEnabled(true);
+    engine.attach(document.createElement('video'));
+    const output = context.gains[context.gains.length - 1];
+    const sourceDisconnects = context.source.disconnect.mock.calls.length;
+    engine.startSpectrum();
+    engine.startSpectrum();
+    const splitter = context.splitters[0];
+    expect(context.splitters).toHaveLength(1);
+    expect(output.connect).toHaveBeenCalledWith(splitter);
+    expect(splitter.connect).toHaveBeenCalledWith(context.analysers[0], 0);
+    expect(splitter.connect).toHaveBeenCalledWith(context.analysers[1], 1);
+    expect(context.analysers[0].fftSize).toBe(8192);
+    vi.advanceTimersByTime(50);
+    expect(postMessage).toHaveBeenCalledWith({
+      type: 'YT_AUDIO_SPECTRUM_LEVELS', payload: Array(241).fill(-80),
+    }, '*');
+    engine.stopSpectrum();
+    expect(output.disconnect).toHaveBeenCalledWith(splitter);
+    expect(splitter.disconnect).toHaveBeenCalled();
+    expect(context.source.disconnect).toHaveBeenCalledTimes(sourceDisconnects);
+    postMessage.mockClear();
+    vi.advanceTimersByTime(100);
+    expect(postMessage).not.toHaveBeenCalled();
+    engine.startSpectrum();
+    engine.setEnabled(false);
+    expect(context.splitters[1].disconnect).toHaveBeenCalled();
+  });
+
+  it('reports spectrum initialization failures', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const engine = new AudioEngine();
+    engine.setEnabled(true);
+    vi.spyOn(FakeAudioContext.latest, 'createAnalyser').mockImplementation(() => { throw new Error('unavailable'); });
+    engine.startSpectrum();
+    expect(postMessage).toHaveBeenCalledWith({ type: 'YT_AUDIO_SPECTRUM_ERROR' }, '*');
   });
 });

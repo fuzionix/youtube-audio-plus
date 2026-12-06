@@ -18,6 +18,7 @@ let extensionEnabled = false;
 let settingsRevision = 0;
 let locale: Locale = 'en';
 let meterRequested = false;
+let spectrumRequested = false;
 const mountedRoots = new Map<string, { root: Root; host: Element; component: React.ReactNode }>();
 
 const sendMeterConfig = (enabled: boolean) => {
@@ -25,6 +26,10 @@ const sendMeterConfig = (enabled: boolean) => {
     type: 'YT_AUDIO_METER_CONFIG',
     payload: { enabled, moduleUrl: chrome.runtime.getURL(meterWorkletPath) },
   }, '*');
+};
+
+const sendSpectrumConfig = (enabled: boolean) => {
+  window.postMessage({ type: 'YT_AUDIO_SPECTRUM_CONFIG', payload: { enabled } }, '*');
 };
 
 const renderRoot = (root: Root, component: React.ReactNode) => {
@@ -64,6 +69,9 @@ const syncSettingsToInjectedScript = async () => {
     if (extensionEnabled && meterRequested) {
       sendMeterConfig(true);
     }
+    if (extensionEnabled && spectrumRequested) {
+      sendSpectrumConfig(true);
+    }
     ensureMounted();
 
     const settings = result.ytAudioSettings;
@@ -87,6 +95,10 @@ window.addEventListener('message', (event) => {
   if (event.data?.type === 'YT_AUDIO_METER_REQUEST' && typeof event.data.payload?.enabled === 'boolean') {
     meterRequested = event.data.payload.enabled;
     sendMeterConfig(meterRequested);
+  }
+  if (event.data?.type === 'YT_AUDIO_SPECTRUM_REQUEST' && typeof event.data.payload?.enabled === 'boolean') {
+    spectrumRequested = event.data.payload.enabled;
+    sendSpectrumConfig(spectrumRequested);
   }
 });
 

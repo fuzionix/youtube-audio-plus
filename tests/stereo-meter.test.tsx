@@ -46,8 +46,10 @@ describe('stereo meter', () => {
   it('stops sampling on another inspector tab and resumes when returning', () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     render(<InspectorView />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Meters' }));
+    expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_METER_REQUEST', payload: { enabled: true } }, '*');
     fireEvent.click(screen.getByRole('tab', { name: 'Spectral' }));
-    expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_METER_REQUEST', payload: { enabled: false } }, '*');
+    expect(postMessage).toHaveBeenCalledWith({ type: 'YT_AUDIO_METER_REQUEST', payload: { enabled: false } }, '*');
     fireEvent.click(screen.getByRole('tab', { name: 'Meters' }));
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_METER_REQUEST', payload: { enabled: true } }, '*');
   });
@@ -83,7 +85,7 @@ describe('stereo meter', () => {
     })));
 
     expect(screen.getByRole('region', { name: 'LUFS loudness meter' })).toBeInTheDocument();
-    expect(screen.getByTestId('loudness-grid')).toHaveClass('grid-cols-2');
+    expect(screen.getByTestId('loudness-grid')).toHaveClass('grid-cols-3');
     expect(screen.getByText('Momentary (M)')).toBeInTheDocument();
     expect(screen.getByText('-12.3')).toBeInTheDocument();
     expect(screen.getByText('-0.7')).toBeInTheDocument();

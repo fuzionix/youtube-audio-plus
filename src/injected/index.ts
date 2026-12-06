@@ -43,6 +43,14 @@ window.addEventListener('message', (event) => {
       engine.stopMeter();
     }
   }
+
+  if (event.data?.type === 'YT_AUDIO_SPECTRUM_CONFIG') {
+    if (event.data.payload?.enabled === true) {
+      engine.startSpectrum();
+    } else if (event.data.payload?.enabled === false) {
+      engine.stopSpectrum();
+    }
+  }
 });
 
 // 2. Observer to attach to existing and new videos
