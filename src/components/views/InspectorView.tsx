@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentType } from 'react';
 import type { MessageKey } from '@/utils/i18n';
+import type { AudioSettings } from '@/utils/audio-settings';
 import { useTranslation } from '@/utils/i18n';
 import MetersTab from './inspector/MetersTab';
 import SpectralTab from './inspector/SpectralTab';
@@ -9,10 +10,14 @@ import DiagnosticsTab from './inspector/DiagnosticsTab';
 
 type InspectorTabId = 'spectral' | 'meters' | 'topology' | 'diagnostics';
 
+interface InspectorTabProps {
+  settings: AudioSettings;
+}
+
 interface InspectorTab {
   id: InspectorTabId;
   label: MessageKey;
-  component: ComponentType;
+  component: ComponentType<InspectorTabProps>;
 }
 
 const INSPECTOR_TABS: InspectorTab[] = [
@@ -22,7 +27,7 @@ const INSPECTOR_TABS: InspectorTab[] = [
   { id: 'diagnostics', label: 'diagnostics', component: DiagnosticsTab },
 ];
 
-const InspectorView = () => {
+const InspectorView = ({ settings }: { settings: AudioSettings }) => {
   const t = useTranslation();
   const [activeTabId, setActiveTabId] = useState<InspectorTabId>('spectral');
   const activeTab = INSPECTOR_TABS.find((tab) => tab.id === activeTabId) ?? INSPECTOR_TABS[0];
@@ -95,7 +100,7 @@ const InspectorView = () => {
         aria-labelledby={`yt-audio-inspector-${activeTab.id}-tab`}
         className="mt-2.5"
       >
-        <ActiveTabContent />
+        {ActiveTabContent && <ActiveTabContent settings={settings} />}
       </div>
     </section>
   );

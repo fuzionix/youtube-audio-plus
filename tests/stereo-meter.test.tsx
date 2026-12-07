@@ -45,7 +45,10 @@ describe('stereo meter', () => {
 
   it('stops sampling on another inspector tab and resumes when returning', () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
-    render(<InspectorView />);
+    render(<InspectorView settings={{
+      eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false,
+      nightModeEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+    }} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Meters' }));
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_METER_REQUEST', payload: { enabled: true } }, '*');
     fireEvent.click(screen.getByRole('tab', { name: 'Spectral' }));

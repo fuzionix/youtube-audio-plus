@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AudioPanel from '@/components/AudioPanel';
+import { LocaleContext } from '@/utils/i18n';
 import type { ReactNode } from 'react';
 
 vi.mock('framer-motion', () => ({
@@ -27,6 +28,53 @@ beforeEach(() => {
 });
 
 describe('in-player audio panel', () => {
+  it('inspects the signal chain and reflects synchronized audio settings', () => {
+    render(<AudioPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open audio inspector' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Topology' }));
+
+    const chain = screen.getByRole('list');
+    expect(within(chain).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Source', 'Preamp', 'Equalizer', 'De-Esser', 'Night mode', 'Peak Limiter', 'Output',
+    ]);
+    const source = within(chain).getByRole('button', { name: 'Source' });
+    const equalizer = within(chain).getByRole('button', { name: 'Equalizer' });
+    expect(source).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Audio from the YouTube video element.');
+
+    fireEvent.click(equalizer);
+    expect(source).toHaveAttribute('aria-pressed', 'false');
+    expect(equalizer).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Quality Factor: 2');
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('32 Hz0 dB');
+
+    const listener = vi.mocked(chrome.storage.onChanged.addListener).mock.calls[0][0];
+    act(() => listener({ ytAudioSettings: { newValue: {
+      eqValues: [3, ...Array(9).fill(0)], qualityFactor: 3, deEsserEnabled: true,
+      nightModeEnabled: true, peakLimiterEnabled: false, monoAudioEnabled: true,
+    } } }, 'sync'));
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Quality Factor: 3');
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('32 Hz3 dB');
+
+    fireEvent.click(within(chain).getByRole('button', { name: 'De-Esser' }));
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Enabled');
+    fireEvent.click(within(chain).getByRole('button', { name: 'Night mode' }));
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Enabled');
+    fireEvent.click(within(chain).getByRole('button', { name: 'Peak Limiter' }));
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Bypassed');
+    fireEvent.click(within(chain).getByRole('button', { name: 'Output' }));
+    expect(screen.getByRole('region', { name: 'Node inspector' })).toHaveTextContent('Mono output');
+  });
+
+  it('localizes the topology and selected node details', () => {
+    render(<LocaleContext.Provider value="zh-Hant"><AudioPanel /></LocaleContext.Provider>);
+    fireEvent.click(screen.getByRole('button', { name: '開啟音訊檢視器' }));
+    fireEvent.click(screen.getByRole('tab', { name: '拓撲' }));
+    expect(screen.getByRole('region', { name: '訊號鏈' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('list')).getByRole('button', { name: '輸出' }));
+    expect(screen.getByRole('region', { name: '節點檢視' })).toHaveTextContent('原始聲道');
+  });
+
   it('opens the inspector on demand and keeps the mini HUD while switching tabs', () => {
     render(<AudioPanel />);
 

@@ -230,7 +230,7 @@ const AudioPanel = () => {
         return <VisualEffectView />;
       case 'inspector':
         return (
-          <InspectorView />
+          <InspectorView settings={{ eqValues, qualityFactor, deEsserEnabled, peakLimiterEnabled, monoAudioEnabled, nightModeEnabled }} />
         );
       default:
         return <BasicView {...commonProps} />;

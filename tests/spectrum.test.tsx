@@ -69,7 +69,10 @@ describe('real-time spectrum', () => {
   it('requests data only while visible and on the spectral tab', () => {
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-    const { unmount } = render(<InspectorView />);
+    const { unmount } = render(<InspectorView settings={{
+      eqValues: Array(10).fill(0), qualityFactor: 1, deEsserEnabled: false,
+      nightModeEnabled: false, peakLimiterEnabled: true, monoAudioEnabled: false,
+    }} />);
     expect(postMessage).toHaveBeenLastCalledWith({ type: 'YT_AUDIO_SPECTRUM_REQUEST', payload: { enabled: true } }, '*');
     const silentPath = screen.getByTestId('spectrum-line').getAttribute('d');
     act(() => sendSpectrum(Array(SPECTRUM_POINT_COUNT).fill(-40)));
